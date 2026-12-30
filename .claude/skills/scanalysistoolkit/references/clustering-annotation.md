@@ -171,7 +171,7 @@ contain **literal spaces**:
 top_genes_per_cluster(seurat, n_genes_to_plot = 3, grouping_var = 'seurat_clusters',
     object_annotations = '', tables_path = 'results/tables/',
     figures_path = 'results/figures/', results_path = 'results/',
-    run_pathway_enrichment = NULL, n_genes_for_enrichment = 100, filter_ig = FALSE,
+    run_pathway_enrichment = FALSE, n_genes_for_enrichment = 100, filter_ig = FALSE,
     filter_tcr = FALSE, flip_axes = TRUE, dot_scale = 8, species = getOption('scAnalysisToolkit.species', 'mouse'), ...)
 ```
 
@@ -192,8 +192,8 @@ variable on an SCT object with several models. Joins the internal gene-descripti
 `species` (mouse or human Ensembl).
 
 **Gotchas.**
-- `run_pathway_enrichment` takes `NULL` or `'ClusterProfiler'`; `'Metascape'` (removed in 0.14.0)
-  stops with an error.
+- `run_pathway_enrichment` is `TRUE`/`FALSE`; a string such as `'ClusterProfiler'` or `'Metascape'`
+  (pre-0.14.0 usage) stops with an error.
 - `flip_axes = FALSE` mutates the metadata column with `fct_rev()`, so that column must be a factor.
 - `results_path` is what reaches the enrichment functions, and therefore the destructive
   `create_analysis_directory()`.

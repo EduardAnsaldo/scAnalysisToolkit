@@ -6,26 +6,30 @@
 \usage{
 bulk_analysis(
   counts_table,
-  comparison = "Groups",
   group1,
   group2,
   cluster = "",
   path = "./",
+  sample_info = NULL,
+  group_column = NULL,
+  shrink_LFC = FALSE,
+  design_formula = NULL,
+  parameter_2 = NULL,
+  group1_parameter_2 = NULL,
+  group2_parameter_2 = NULL,
+  contrast = NULL,
+  shrink_type = NULL,
   FC_threshold = 0.3,
   p_value_threshold = 0.05,
-  max_overlaps = 15,
-  label_size = 5,
-  pathways_of_interest = NULL,
-  label_threshold = 1e+05,
-  distance_from_diagonal_threshold = 0.4,
-  gene_lists_to_plot = NULL,
   expression_threshold_for_gene_list = 20,
-  minimum_cell_number = 10,
-  run_pathway_enrichment = NULL,
-  collapse_redundancy = FALSE,
-  topics = NULL,
   genes_to_exclude = c(),
   exclude_vdj = FALSE,
+  genes_to_plot = NULL,
+  gene_lists_to_plot = NULL,
+  run_pathway_enrichment = FALSE,
+  collapse_redundancy = FALSE,
+  topics = NULL,
+  run_GSEA = FALSE,
   species = getOption("scAnalysisToolkit.species", "mouse"),
   ...
 )
@@ -34,43 +38,66 @@ bulk_analysis(
 \item{counts_table}{Data frame; count matrix with genes as rows and samples as columns,
 must include a 'genes' column}
 
-\item{comparison}{Character; column name in metadata for comparison groups. Default 'Groups'}
+\item{group1}{Character; first group (control). Matched inside the sample names, or equal to a
+value of \code{group_column} when that is set}
 
-\item{group1}{Character; pattern to match for first group (control)}
-
-\item{group2}{Character; pattern to match for second group (treatment)}
+\item{group2}{Character; second group (treatment), matched like \code{group1}}
 
 \item{cluster}{Character; identifier for the dataset. Default ''}
 
 \item{path}{Character; output directory path. Default './'}
 
+\item{sample_info}{Data frame or NULL; one row per sample, with a \code{samples} column matching the
+column names of \code{counts_table} and any covariates (group, sex, batch, ...). Its columns can be
+used by \code{group_column}, \code{parameter_2}, \code{design_formula} and \code{contrast}. Default NULL}
+
+\item{group_column}{Character or NULL; a \code{sample_info} column whose values are exactly \code{group1} /
+\code{group2}. Samples in neither group are dropped. NULL (default) matches the group labels inside
+the sample names.}
+
+\item{shrink_LFC}{Logical; if TRUE, performs log fold change shrinkage for more accurate estimates, especially for low count genes. Default FALSE}
+
+\item{design_formula}{Formula; custom design formula. Variables other than \code{condition} must be
+columns of \code{sample_info}. Default NULL (uses ~condition)}
+
+\item{parameter_2}{Character; name of a second factor, a column of \code{sample_info}. Default NULL}
+
+\item{group1_parameter_2}{Character; value of the second parameter for the first group. Default NULL}
+
+\item{group2_parameter_2}{Character; value of the second parameter for the second group. Default NULL}
+
+\item{contrast}{Character vector or list; specifies the contrast for DESeq2 results. Default NULL (uses the default contrast based on the default ~condition design) See DESeq2 documentation and ?DESeq2::results for details on specifying contrasts.}
+
+\item{shrink_type}{Character; shrinkage estimator passed to \code{DESeq2::lfcShrink}, one of
+'apeglm', 'ashr' or 'normal'. Default NULL, which selects 'apeglm' when no \code{contrast} is
+given and 'ashr' when one is, because \code{lfcShrink} rejects a contrast with 'apeglm'.
+Requires the corresponding package to be installed.}
+
 \item{FC_threshold}{Numeric; log2 fold change threshold for filtering. Default 0.3}
 
 \item{p_value_threshold}{Numeric; adjusted p-value threshold. Default 0.05}
 
-\item{max_overlaps}{Integer; maximum label overlaps in plots. Default 15}
-
-\item{label_size}{Numeric; size of gene labels in plots. Default 5}
-
-\item{pathways_of_interest}{Character vector; specific pathways to analyze. Default NULL}
-
-\item{label_threshold}{Numeric; expression threshold for labeling genes. Default 100000}
-
-\item{distance_from_diagonal_threshold}{Numeric; minimum distance from diagonal
-for labeling in scatterplot. Default 0.4}
-
-\item{gene_lists_to_plot}{Named list; custom gene lists to visualize. Default NULL}
-
 \item{expression_threshold_for_gene_list}{Numeric; minimum average normalized counts
-for filtering gene lists. Default 20}
+for a gene to be included in filtered gene lists. Default 20}
 
-\item{minimum_cell_number}{Integer; minimum replicates required (not used for bulk). Default 10}
+\item{genes_to_exclude}{Character vector of regular expressions; genes matching any
+pattern are excluded from analysis. Plain gene names work as literal patterns.
+Default c()}
 
-\item{run_pathway_enrichment}{Character; \code{'ClusterProfiler'} to run pathway enrichment, or NULL
-to skip it. Default NULL}
+\item{exclude_vdj}{Logical; if TRUE, also exclude VDJ (immunoglobulin and T-cell
+receptor) genes. Default FALSE}
 
-\item{collapse_redundancy}{Logical; when pathway enrichment runs with 'ClusterProfiler',
-additionally collapse the enriched terms into non-redundant gene-overlap clusters with
+\item{genes_to_plot}{Character vector; genes to highlight on the scatter and volcano plots.
+Default NULL}
+
+\item{gene_lists_to_plot}{Named list of gene vectors; for each, an extra scatter and volcano
+plot highlighting those genes (see \code{\link[=plot_gene_lists]{plot_gene_lists()}}). Default NULL}
+
+\item{run_pathway_enrichment}{Logical; run ClusterProfiler (MSigDB) over-representation on
+the up- and down-regulated genes via \code{\link[=pathway_functional_analysis]{pathway_functional_analysis()}}. Default FALSE}
+
+\item{collapse_redundancy}{Logical; when pathway enrichment runs, additionally collapse the
+enriched terms into non-redundant gene-overlap clusters with
 \code{\link[=collapse_pathway_redundancy]{collapse_pathway_redundancy()}} and write the cluster bar plot, the term-overlap network
 and both cluster tables into each enrichment output directory. Nothing is printed when this
 is TRUE -- not even the over-representation bar plots -- so every figure comes back in the
@@ -86,26 +113,34 @@ list form to OR several regexes into one topic and name its output files, e.g.
 \code{list(cytokines = c('interleukin', 'chemokine'))}. A topic matching no term in a
 given direction writes no file. Default NULL}
 
-\item{genes_to_exclude}{Character vector of regular expressions; genes matching any
-pattern are excluded from analysis. Plain gene names work as literal patterns.
-Default c()}
+\item{run_GSEA}{Logical; when pathway enrichment runs, also run MSigDB GSEA in both
+directions. Default FALSE}
 
-\item{exclude_vdj}{Logical; if TRUE, also exclude VDJ (immunoglobulin and T-cell
-receptor) genes. Default FALSE}
+\item{species}{\code{"mouse"} or \code{"human"}; selects the gene-description table and the sex-chromosome
+genes. Default \code{getOption("scAnalysisToolkit.species", "mouse")}}
 
-\item{species}{\code{"mouse"} or \code{"human"}; selects the gene-description table, the sex-chromosome
-genes and the enrichment databases. Default \code{getOption("scAnalysisToolkit.species", "mouse")}}
-
-\item{...}{Additional arguments passed to core analysis and visualization functions}
+\item{...}{Plot and enrichment settings, routed as described in \code{\link[=pseudobulk]{pseudobulk()}}. Plot defaults
+here: \code{max_overlaps = 15}, \code{label_size = 5}, \code{label_threshold = 100000},
+\code{distance_from_diagonal_threshold = 0.4}.}
 }
 \value{
-Named vector with elements:
-\item{all_count}{Integer; number of significant DEGs}
-\item{UP_count}{Integer; number of upregulated genes}
-\item{DOWN_count}{Integer; number of downregulated genes}
+The list described in \code{\link[=pseudobulk]{pseudobulk()}}, including \code{dds} and \code{contrast_labels}.
 }
 \description{
-Orchestrates a full bulk RNA-seq differential expression analysis workflow using
-DESeq2 including statistical testing, scatter and volcano plot generation, pathway
-enrichment analysis, and optional custom gene list visualization.
+Orchestrates a full bulk RNA-seq differential expression analysis workflow using DESeq2, with
+the same designs, contrasts, shrinkage, plots, enrichment and return list as \code{\link[=pseudobulk]{pseudobulk()}}:
+statistical testing with \code{\link[=bulk_analysis_de]{bulk_analysis_de()}}, scatter and volcano plots, optional pathway
+enrichment and optional gene-list plots.
 }
+\section{Plot labels}{
+
+Plot subtitles, the volcano x-axis title and its direction arrows, and the scatterplot axes
+are derived from \code{design_formula} and \code{contrast}, so they describe the comparison
+DESeq2 actually performed rather than always reading as \code{group2} vs \code{group1}. Under
+an interaction design the scatterplot is replaced by a placeholder, since an
+expression-vs-expression plot cannot represent a difference of fold changes. Contrasts that
+cannot be classified fall back to neutral, direction-agnostic wording and emit a warning rather
+than guessing. Output filenames gain a contrast-specific suffix so several contrasts on one
+cluster do not overwrite each other.
+}
+

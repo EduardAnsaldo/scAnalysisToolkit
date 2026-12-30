@@ -220,6 +220,7 @@ match_genes_to_exclude <- function(genes, genes_to_exclude = c(), exclude_vdj = 
 #' @param group1 Character; pattern to match for group 1
 #' @param group2 Character; pattern to match for group 2
 #' @param minimum_cell_number Integer; minimum cells required per group
+#' @param exact Logical; match `group1` / `group2` exactly instead of as patterns. Default FALSE
 #'
 #' @return List with elements:
 #'   \item{valid}{Logical; TRUE if both groups have enough cells}
@@ -228,13 +229,14 @@ match_genes_to_exclude <- function(genes, genes_to_exclude = c(), exclude_vdj = 
 #'   \item{message}{Character; error message if validation fails}
 #'
 #' @export
-validate_cell_counts <- function(seurat, comparison, group1, group2, minimum_cell_number) {
-    n_group1 <- seurat@meta.data |>
-        filter(str_detect(!!as.name(comparison), group1)) |>
-        nrow()
-    n_group2 <- seurat@meta.data |>
-        filter(str_detect(!!as.name(comparison), group2)) |>
-        nrow()
+validate_cell_counts <- function(seurat, comparison, group1, group2, minimum_cell_number,
+                                 exact = FALSE) {
+    in_group <- function(group) {
+        values <- seurat@meta.data[[comparison]]
+        if (exact) as.character(values) == as.character(group) else str_detect(values, group)
+    }
+    n_group1 <- sum(in_group(group1), na.rm = TRUE)
+    n_group2 <- sum(in_group(group2), na.rm = TRUE)
 
     if (n_group1 < minimum_cell_number | n_group2 < minimum_cell_number) {
         return(list(
@@ -559,35 +561,33 @@ validate_contrast_coefs <- function(contrast, dds) {
     invisible(NULL)
 }
 
-#' Validate an enrichment method argument
+#' Validate the run_pathway_enrichment switch
 #'
-#' `'ClusterProfiler'` is the only enrichment backend. Stops with a pointed message for anything
-#' else, so notebooks still passing `'Metascape'` (removed in 0.14.0) fail loudly instead of
-#' silently skipping enrichment.
+#' Pathway enrichment is a single ClusterProfiler (MSigDB) backend switched on with `TRUE`. Strings
+#' were accepted before 0.14.0 (`'ClusterProfiler'`, `'Metascape'`); they now stop with a pointed
+#' message rather than being silently ignored.
 #'
-#' @param method Character vector of requested methods
+#' @param run_pathway_enrichment `TRUE`, `FALSE` or `NULL` (treated as `FALSE`)
 #'
-#' @return NULL (invisibly)
+#' @return `TRUE` when enrichment should run, otherwise `FALSE`
 #'
 #' @noRd
-check_enrichment_method <- function(method) {
-    if (isFALSE(method)) return(invisible(NULL))  # FALSE means skip, like NULL
-    unsupported <- setdiff(method, 'ClusterProfiler')
-    if ('Metascape' %in% unsupported) {
-        stop("Metascape support was removed in scAnalysisToolkit 0.14.0; use 'ClusterProfiler'.",
-             call. = FALSE)
+check_run_enrichment <- function(run_pathway_enrichment) {
+    if (is.null(run_pathway_enrichment)) return(FALSE)
+    if (is.character(run_pathway_enrichment)) {
+        stop("`run_pathway_enrichment` is TRUE/FALSE since scAnalysisToolkit 0.14.0: ClusterProfiler ",
+             "is the only enrichment backend (Metascape was removed). Use TRUE instead of '",
+             paste(run_pathway_enrichment, collapse = "', '"), "'.", call. = FALSE)
     }
-    if (length(unsupported) > 0) {
-        stop("Unknown enrichment method: ", paste(unsupported, collapse = ', '),
-             ". Use 'ClusterProfiler' or NULL.", call. = FALSE)
+    if (!isTRUE(run_pathway_enrichment) && !isFALSE(run_pathway_enrichment)) {
+        stop('`run_pathway_enrichment` must be TRUE or FALSE.', call. = FALSE)
     }
-    invisible(NULL)
+    run_pathway_enrichment
 }
 
 #' Plot Scatter and Volcano Plots for Gene Lists
 #'
-#' Iterates through named lists of genes and generates corresponding
-#' scatterplots and volcano plots for each gene list.
+#' For each named gene list, draws a scatterplot and a volcano plot that highlight those genes.
 #'
 #' @param results Data frame; differential expression results
 #' @param gene_lists_to_plot Named list; each element is a vector of gene names
@@ -602,9 +602,10 @@ check_enrichment_method <- function(method) {
 #' @param label_size Numeric; label text size. Default 5
 #' @param label_threshold Numeric; expression threshold for labeling. Default 100000
 #' @param distance_from_diagonal_threshold Numeric; distance threshold. Default 0.7
-#' @param ... Additional arguments passed to plot functions
+#' @param ... Additional arguments passed to [scatterplot()] and [volcano_plot()]
 #'
-#' @return NULL (invisibly); creates plot files
+#' @return A named list, one element per gene list, each a list of `scatterplot` and
+#'   `volcanoplot`; NULL (invisibly) when `gene_lists_to_plot` is NULL
 #'
 #' @export
 plot_gene_lists <- function(results, gene_lists_to_plot, group1, group2,
@@ -615,27 +616,23 @@ plot_gene_lists <- function(results, gene_lists_to_plot, group1, group2,
                            distance_from_diagonal_threshold = 0.7, ...) {
     if (is.null(gene_lists_to_plot)) return(invisible(NULL))
 
-    for (gene_list in names(gene_lists_to_plot)) {
-        genes_to_plot <- gene_lists_to_plot[[gene_list]]
-        print(genes_to_plot)
-
-        scatterplot(genes_to_plot = genes_to_plot, gene_list_name = gene_list,
+    purrr::imap(gene_lists_to_plot, \(genes_to_plot, gene_list) list(
+        scatterplot = scatterplot(genes_to_plot = genes_to_plot, gene_list_name = gene_list,
                    results = results, group1 = group1, group2 = group2,
-                   cluster = cluster, 
+                   cluster = cluster,
                    local_figures_path = local_figures_path,
                    FC_threshold = FC_threshold, p_value_threshold = p_value_threshold,
                    max_overlaps = max_overlaps, label_size = label_size,
                    label_threshold = label_threshold,
                    distance_from_diagonal_threshold = distance_from_diagonal_threshold,
-                   test_type = test_type, ...)
-
-        volcano_plot(genes_to_plot = genes_to_plot, gene_list_name = gene_list,
+                   test_type = test_type, ...),
+        volcanoplot = volcano_plot(genes_to_plot = genes_to_plot, gene_list_name = gene_list,
                     results = results, group1 = group1, group2 = group2,
-                    cluster = cluster, 
+                    cluster = cluster,
                     local_figures_path = local_figures_path,
                     FC_threshold = FC_threshold, p_value_threshold = p_value_threshold,
                     max_overlaps = max_overlaps, label_size = label_size,
                     label_threshold = label_threshold,
                     test_type = test_type, ...)
-    }
+    ))
 }

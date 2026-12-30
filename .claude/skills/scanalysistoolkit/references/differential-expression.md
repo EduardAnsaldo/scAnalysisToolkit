@@ -12,6 +12,59 @@ paths, where Seurat's `avg_log2FC` is sign-flipped to match.
 
 ---
 
+## Shared wrapper contract (≥ 0.14.0)
+
+`pseudobulk()`, `DEG_FindMarkers()` and `bulk_analysis()` run their statistics core, then the same
+reporting step, and **return the same list**:
+
+`all_count`, `UP_count`, `DOWN_count`, `results`, `scatterplot`, `volcanoplot`, `gene_list_plots`,
+`enrichment` — plus `dds` and `contrast_labels` (after `results`) from `pseudobulk()` and
+`bulk_analysis()`.
+
+- **On failure** (too few cells or replicates) the names are the same: the three counts hold the
+  reason as a string and every other element is `NULL`. Test `is.null(res$results)`.
+- A plot that errors gives a warning and `NULL` for that element; the counts and `results` still
+  come back.
+- `gene_list_plots` is a named list of `scatterplot` / `volcanoplot` pairs, one per element of
+  `gene_lists_to_plot`, else `NULL`.
+- `enrichment` is `NULL` unless `run_pathway_enrichment = TRUE` (see below).
+
+**Explicit arguments common to all three:** `FC_threshold = 0.3`, `p_value_threshold = 0.05`,
+`genes_to_exclude = c()`, `exclude_vdj = FALSE`, `genes_to_plot = NULL`, `gene_lists_to_plot = NULL`,
+`run_pathway_enrichment = FALSE`, `collapse_redundancy = FALSE`, `topics = NULL`, `run_GSEA = FALSE`,
+`species = getOption('scAnalysisToolkit.species', 'mouse')`.
+
+**`...` is routed, not broadcast.** Each name goes to every function that accepts it:
+
+- plot settings → `scatterplot()` / `volcano_plot()` (and the gene-list plots): `max_overlaps`,
+  `label_size`, `label_threshold`, `distance_from_diagonal_threshold`, `my_colors`, `pt_size`,
+  `pval_cap`, `y_axis_max`, `nudge_x` / `nudge_y`, `label_line_width`, `dashed_line_width`;
+- enrichment settings → `pathway_overrepresentation_analysis()` / `pathway_GSEA_analysis()`:
+  `nterms_to_plot`, `minGSSize`, `maxGSSize`, `top_n_genes`, `font_size`, `label_length`,
+  `wrap_labels`, `filename`, the seven `redundancy_*`, `pvalueCutoff`.
+
+⚠️ **A name nothing accepts is an error** (`Unknown argument(s): …`), not silently ignored — that
+includes a core-only argument sent to the wrong wrapper (e.g. `min_fraction` to `pseudobulk()`).
+**Reserved names** that the wrapper sets itself also error: `results`, `local_figures_path`,
+`test_type`, `x_column`, `y_column`, `x_group_label`, `y_group_label`,
+`plot_subtitle`, `scatter_applicable`, `x_axis_label`, `up_label`, `down_label`, `significant_genes`,
+`all_genes`, `local_path`, `group`, `grouping_var`. `file_suffix` may be passed to `DEG_FindMarkers()`
+— it is appended to the figure names and the enrichment directories — but `pseudobulk()` and
+`bulk_analysis()` derive it from the contrast and reject one.
+
+**Plot defaults differ per wrapper** (override through `...`):
+
+| wrapper | `max_overlaps` | `label_size` | `label_threshold` | `distance_from_diagonal_threshold` |
+|---|---|---|---|---|
+| `pseudobulk` | 15 | 5 | 10000 | 0.5 |
+| `DEG_FindMarkers` | 15 | 5 | 100000 | 0.7 |
+| `bulk_analysis` | 15 | 5 | 100000 | 0.4 |
+
+**Printing.** Scatter and volcano always print; the enrichment bar plots print unless
+`collapse_redundancy = TRUE` (see below); gene-list plots print.
+
+---
+
 ## `pseudobulk()` — the default path
 
 ```r
@@ -19,30 +72,23 @@ pseudobulk(scRNAseq, comparison, group1, group2, cluster = 'all_clusters', path 
     shrink_LFC = FALSE, design_formula = NULL, parameter_2 = NULL,
     group1_parameter_2 = NULL, group2_parameter_2 = NULL, contrast = NULL,
     shrink_type = NULL, FC_threshold = 0.3, p_value_threshold = 0.05,
-    max_overlaps = 15, expression_threshold_for_gene_list = 20,
-    minimum_cell_number = 10, run_pathway_enrichment = NULL,
-    collapse_redundancy = FALSE, topics = NULL,
-    genes_to_exclude = c(), exclude_vdj = FALSE,
+    expression_threshold_for_gene_list = 20, minimum_cell_number = 10,
+    genes_to_exclude = c(), exclude_vdj = FALSE, genes_to_plot = NULL,
+    gene_lists_to_plot = NULL, run_pathway_enrichment = FALSE,
+    collapse_redundancy = FALSE, topics = NULL, run_GSEA = FALSE, group_column = NULL,
     species = getOption('scAnalysisToolkit.species', 'mouse'), ...)
 ```
 
 Aggregates RNA counts per level of `comparison` — pass `'Samples'`, one column per replicate — then
 runs DESeq2, so the **sample** is the unit of replication rather than the cell.
 
-**Returns a 9-element list:** `all_count`, `UP_count`, `DOWN_count`, `results`, `dds`,
-`contrast_labels`, `scatterplot`, `volcanoplot`, `enrichment`.
-
-**On failure it returns only 3 elements** (`all_count`/`UP_count`/`DOWN_count` holding an error
-string, no `results`, no plots). Check the length before indexing.
-
 **Preconditions.** An `RNA` assay with a counts layer. ≥ `minimum_cell_number` cells and **≥ 2
 pseudobulk samples per group**; below that you get `'Not enough biological replicates per group'`.
 `condition` is derived by substring-matching `group1` then `group2` against the aggregated sample
 names, so each sample name must contain its group label and **neither label may be a substring of the
-other** (`CT` vs `CTKO` labels everything `CT`). Gene pre-filter: `rowSums(counts >= 10) >= min(n1, n2)`.
-
-**Prints** its scatter and volcano — *unless* `collapse_redundancy = TRUE`, which suppresses all
-enrichment printing (see below).
+other** (`CT` vs `CTKO` labels everything `CT`). **`group_column = 'Groups'` (≥ 0.14.0) avoids both:**
+cells are selected and each sample is assigned by the exact value of that metadata column, so sample
+names can be anything; a sample with cells in both groups is an error. Gene pre-filter: `rowSums(counts >= 10) >= min(n1, n2)`.
 
 **Writes** under `path`: `gene_lists/ALL_GENES_DEG_Analysis_<cluster>_pseudobulk_<g2>_vs_<g1><tag>_.csv`
 plus `DEG_UP_in_…` and `DEG_DOWN_in_…`; `figures/Pseudobulk_PCA_<cluster><tag>.pdf`,
@@ -63,29 +109,27 @@ For a second factor:
 
 `contrast_labels` reports how the contrast was classified in `$type`: `default`, `main_condition`,
 `main_other`, `condition_in_stratum`, `other_in_stratum`, `interaction`, `unknown`. It also carries
-`file_tag` (appended to every filename so several contrasts coexist in one `path`) and
-`scatter_applicable`, which is `FALSE` for an interaction — the "scatterplot" is then a labelled
-placeholder, because a difference of differences has no meaningful pair of group means to plot.
-
-**Do not pass** `plot_subtitle`, `x_axis_label`, `up_label`, `down_label`, `x_column`, `y_column`,
-`x_group_label`, `y_group_label`, `scatter_applicable` or `file_suffix` through `...` — `pseudobulk()`
-sets all of them from `contrast_labels` and you will get *"formal argument matched by multiple actual
-arguments"*.
+`file_tag` (appended to every filename, including the enrichment directories, so several contrasts
+coexist in one `path`) and `scatter_applicable`, which is `FALSE` for an interaction — the
+"scatterplot" is then a labelled placeholder, because a difference of differences has no meaningful
+pair of group means to plot. The plot labels come from `contrast_labels`, which is why they are
+reserved names.
 
 ### Enrichment
 
-`run_pathway_enrichment` is a **string**: `NULL` or `'ClusterProfiler'` (`'Metascape'` was removed in
-0.14.0 and errors).
-`'ClusterProfiler'` routes to the **MSigDB** family, not the `GO_*` family.
+`run_pathway_enrichment = TRUE` runs ClusterProfiler over-representation via
+`pathway_functional_analysis()` — the **MSigDB** family, not `GO_*`. Before 0.14.0 it was a string;
+`'ClusterProfiler'` or `'Metascape'` now stop with a migration error. `run_GSEA = TRUE` adds MSigDB
+GSEA in both directions.
 
 `collapse_redundancy = TRUE` (≥ 0.11.0) additionally collapses enriched terms into gene-overlap
-clusters — and **suppresses all printing**, including the plain bar plots. Everything comes back on
-`$enrichment`:
+clusters — and **suppresses all enrichment printing**, including the plain bar plots. Everything
+comes back on `$enrichment`:
 
 ```r
 de <- pseudobulk(seurat, comparison = 'Samples', group1 = 'WT', group2 = 'KO',
                  cluster = 'Tcells', path = out,
-                 run_pathway_enrichment = 'ClusterProfiler',
+                 run_pathway_enrichment = TRUE,
                  collapse_redundancy = TRUE, topics = c('lipid', 'immune'))
 
 de$enrichment$plot_up                          # over-representation bar plot
@@ -96,79 +140,93 @@ de$enrichment$redundancy_plots_up$topics$lipid$terms
 de$enrichment$redundancy_plots_up$topics$lipid$genes
 ```
 
-`$enrichment` is `NULL` when enrichment did not run; the four `redundancy*` elements are `NULL`
-unless `collapse_redundancy = TRUE`.
-`minGSSize` passes through `...` and reaches `pathway_overrepresentation_analysis()`, whose default is
-**4** (the GSEA and multiple-lists entry points use 5).
+The four `redundancy*` elements are `NULL` unless `collapse_redundancy = TRUE`. `minGSSize` routes
+through `...` to `pathway_overrepresentation_analysis()`, whose default is **4** (the GSEA and
+multiple-lists entry points use 5).
 
 ---
 
-## `DEG_FindMarkers_SCT_assay()` — Wilcoxon fallback
+## `DEG_FindMarkers()` — Wilcoxon fallback
 
 ```r
-DEG_FindMarkers_SCT_assay(scRNAseq, comparison, group1, group2, is_integrated_subset = FALSE,
-    cluster = 'all_clusters', path = './', FC_threshold = 0.3, p_value_threshold = 0.05,
-    min_fraction = 0.01, max_overlaps = 15, label_size = 5, pathways_of_interest = NULL,
-    label_threshold = 100000, distance_from_diagonal_threshold = 0.7,
-    gene_lists_to_plot = NULL, expression_threshold_for_gene_list = 20,
-    minimum_cell_number = 30, run_pathway_enrichment = NULL, collapse_redundancy = FALSE,
-    topics = NULL, exclude_sex_chr_genes = FALSE, genes_to_exclude = c(),
-    exclude_vdj = FALSE,
-    species = getOption('scAnalysisToolkit.species', 'mouse'), ...)
+DEG_FindMarkers(scRNAseq, comparison, group1, group2, assay = c('SCT', 'RNA'),
+    is_integrated_subset = FALSE, cluster = 'all_clusters', path = './',
+    FC_threshold = 0.3, p_value_threshold = 0.05, min_fraction = 0.01,
+    minimum_cell_number = 30, exclude_sex_chr_genes = FALSE, genes_to_exclude = c(),
+    exclude_vdj = FALSE, genes_to_plot = NULL, gene_lists_to_plot = NULL,
+    run_pathway_enrichment = FALSE, collapse_redundancy = FALSE, topics = NULL,
+    run_GSEA = FALSE, species = getOption('scAnalysisToolkit.species', 'mouse'), ...)
 ```
 
-Tests **cells**, not replicates, so prefer `pseudobulk()` whenever the design allows. Set `Idents()`
-to `comparison` first, subset the object to one cell type, and pass `cluster = <celltype>`.
+Replaces `DEG_FindMarkers_SCT_assay()` / `DEG_FindMarkers_RNA_assay()` (removed in 0.14.0). Tests
+**cells**, not replicates, so prefer `pseudobulk()` whenever the design allows. Subset the object
+to one cell type and pass `cluster = <celltype>`.
 
-**Returns** `all_count`, `UP_count`, `DOWN_count`, `results`, `scatterplot`, `volcanoplot`,
-`enrichment`. Both plot calls are wrapped in `tryCatch` — on failure the element is `NULL` with a
-warning, but the counts still come back. On DE failure: a 3-element list.
+- `assay = 'SCT'` (default) tests the SCT `data` layer with `recorrect_umi = !is_integrated_subset`
+  and takes CPMs from the SCT counts; set `is_integrated_subset = TRUE` for a subset of an
+  SCT-integrated object.
+- `assay = 'RNA'` tests the RNA `data` layer and takes CPMs via relative-counts normalisation.
 
-**Preconditions.** An `SCT` assay; ≥ `minimum_cell_number` (default **30**) cells per group. Set
-`is_integrated_subset = TRUE` for a subset of an SCT-integrated object — it flips `recorrect_umi`.
+**Preconditions.** The chosen assay; ≥ `minimum_cell_number` (default **30**) cells per group.
 
 `group1`/`group2` must be **exact level values**, not patterns: they go straight to
 `FindMarkers(ident.1=, ident.2=)`. Only the cell-count pre-check treats them as patterns.
 
-**Writes** `gene_lists/*_Wilcox_<g2>_vs_<g1>_.csv` and `figures/Wilcox_{scatter_DEG,volcano}_in_<cluster>.pdf`.
+**Writes** `gene_lists/*_Wilcox_<g2>_vs_<g1>_.csv` (the `ALL_GENES_…` file holds every tested gene
+for both assays since 0.14.0) and `figures/Wilcox_{scatter_DEG,volcano}_in_<cluster>.pdf`.
 `exclude_sex_chr_genes = TRUE` drops a fixed sex-chromosome list for `species`: 12 mouse genes
-(`Xist`, `Ddx3y`, `Uty`, …) or 13 human ones (`XIST`, `DDX3Y`, `RPS4Y1`, …). The four wrappers pass
-`species` on to their `*_de` core and to enrichment.
+(`Xist`, `Ddx3y`, `Uty`, …) or 13 human ones (`XIST`, `DDX3Y`, `RPS4Y1`, …).
 
 ⚠️ **No `file_suffix` reaches enrichment here.** Two comparisons sharing `path`, `cluster` and one
 group name will delete each other's enrichment directory.
 
-⚠️ `gene_lists_to_plot` reuses the same output filenames for every list, so each overwrites the last.
-
-`pathways_of_interest` and `expression_threshold_for_gene_list` are accepted but unused.
-
-## `DEG_FindMarkers_RNA_assay()`
-
-Same shape against the RNA `data` layer, with two differences worth knowing: it returns **no**
-`scatterplot`/`volcanoplot` elements, and on failure returns a named **character vector** rather than
-a list. Its `ALL_GENES_…` CSV is written from the *filtered* table — the full table only comes back
-in `$results`.
+⚠️ `gene_lists_to_plot` reuses the same output filenames for every list, so each saved PDF
+overwrites the last (the returned `gene_list_plots` keep them all).
 
 ## `bulk_analysis()` — true bulk
 
 ```r
-bulk_analysis(counts_table, comparison = 'Groups', group1, group2, cluster = '', path = './', ...)
+bulk_analysis(counts_table, group1, group2, cluster = '', path = './',
+    sample_info = NULL, group_column = NULL, shrink_LFC = FALSE, design_formula = NULL,
+    parameter_2 = NULL, group1_parameter_2 = NULL, group2_parameter_2 = NULL,
+    contrast = NULL, shrink_type = NULL, FC_threshold = 0.3, p_value_threshold = 0.05,
+    expression_threshold_for_gene_list = 20, genes_to_exclude = c(), exclude_vdj = FALSE,
+    genes_to_plot = NULL, gene_lists_to_plot = NULL, run_pathway_enrichment = FALSE,
+    collapse_redundancy = FALSE, topics = NULL, run_GSEA = FALSE,
+    species = getOption('scAnalysisToolkit.species', 'mouse'), ...)
 ```
 
-Takes a **data frame with a literal `genes` column**, not a Seurat object. Sample column names must
-literally contain `group1` / `group2` (no `_`→`-` normalisation here). Needs ≥ 2 samples per group;
-row filter `rowSums >= 10`. Returns `all_count`, `UP_count`, `DOWN_count`, `results`, `enrichment` —
-the roxygen "named vector with 3 elements" describes only the failure path. `comparison` and
-`minimum_cell_number` are declared but never used.
+Takes a **data frame with a literal `genes` column**, not a Seurat object. Since 0.14.0 it runs on
+the **same DESeq2 engine as `pseudobulk()`**: designs, contrasts, `parameter_2`, shrinkage,
+`contrast_labels`, contrast-tagged file names, the gene filter (≥ 10 counts in at least as many
+samples as the smaller group has) and `results(alpha = p_value_threshold)` — so bulk DEG counts can
+differ slightly from 0.13.0. Returns `dds` and `contrast_labels` too.
+
+**Sample table.** `sample_info` is an optional data frame with a `samples` column matching the count
+columns (both directions must match, or it errors) plus any covariates. `group_column`,
+`parameter_2`, `design_formula` variables and `contrast` refer to its columns; using one without
+`sample_info` errors.
+
+**Groups.** With `group_column`, `group1` / `group2` must equal its values and other samples are
+dropped. Without it, sample names must contain `group1` / `group2` (no `_`→`-` normalisation), with
+the same substring caveat as pseudobulk. Needs ≥ 2 samples per group.
+
+```r
+si <- data.frame(samples = c('WT_1','WT_2','WT_3','KO_1','KO_2','KO_3'),
+                 genotype = rep(c('WT','KO'), each = 3), sex = c('M','F','M','F','M','F'))
+bulk_analysis(counts, group1 = 'WT', group2 = 'KO', sample_info = si, group_column = 'genotype',
+              design_formula = ~ sex + condition, parameter_2 = 'sex',
+              group1_parameter_2 = 'M', group2_parameter_2 = 'F')
+```
 
 ---
 
 ## The statistics cores
 
-`pseudobulk_de()`, `DEG_FindMarkers_SCT_assay_de()`, `DEG_FindMarkers_RNA_assay_de()` and
-`bulk_analysis_de()` are what the wrappers call. They return the counts and `results`, write the
-`gene_lists/` CSVs and (for pseudobulk/bulk) the PCA, but produce **no scatter, no volcano and no
-enrichment**. Call one only when you want the numbers alone.
+`pseudobulk_de()`, `DEG_FindMarkers_de()` (with the same `assay` argument) and `bulk_analysis_de()`
+are what the wrappers call. They return the counts and `results`, write the `gene_lists/` CSVs and
+(for pseudobulk/bulk) the PCA, but produce **no scatter, no volcano and no enrichment**. Call one only
+when you want the numbers alone. They take no `...`, so an unknown argument errors.
 
 `pseudobulk_de()` additionally returns `dds` and `contrast_labels`.
 
@@ -260,8 +318,10 @@ build yourself.
 ## `validate_cell_counts()`
 
 ```r
-validate_cell_counts(seurat, comparison, group1, group2, minimum_cell_number)
+validate_cell_counts(seurat, comparison, group1, group2, minimum_cell_number, exact = FALSE)
 ```
+
+`exact = TRUE` compares `group1` / `group2` with `==` instead of matching them as patterns.
 
 Returns `list(valid, n_group1, n_group2, message)`. Use it to decide whether a comparison is worth
 running before paying for the DE, especially inside a loop over cell types where some subsets will be

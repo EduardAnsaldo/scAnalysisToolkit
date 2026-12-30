@@ -34,9 +34,12 @@
 #'   Default c()
 #' @param exclude_vdj Logical; if TRUE, also exclude VDJ (immunoglobulin and T-cell
 #'   receptor) genes. Default FALSE
+#' @param group_column Character or NULL; a metadata column whose values are exactly `group1` /
+#'   `group2`. When set, cells are selected and each sample is assigned to a group from this column,
+#'   so sample names need not contain the group labels. NULL (default) matches the group labels inside
+#'   the `comparison` values.
 #' @param species `"mouse"` or `"human"`; selects the gene-description table and the sex-chromosome
 #'   genes. Default `getOption("scAnalysisToolkit.species", "mouse")`
-#' @param ... Additional arguments (unused)
 #'
 #' @return List with elements:
 #'   \item{all_count}{Integer; number of significant DEGs}
@@ -51,15 +54,150 @@
 #'
 #' @export
 pseudobulk_de <- function(scRNAseq, comparison, group1, group2, cluster = 'all_clusters',
-                          path = './', shrink_LFC = FALSE, design_formula = NULL, parameter_2 = NULL, group1_parameter_2 = NULL, 
-                          group2_parameter_2 = NULL, contrast = NULL, shrink_type = NULL,
-                          FC_threshold = 0.3, p_value_threshold = 0.05,
+                          path = './', shrink_LFC = FALSE, design_formula = NULL, parameter_2 = NULL,
+                          group1_parameter_2 = NULL, group2_parameter_2 = NULL, contrast = NULL,
+                          shrink_type = NULL, FC_threshold = 0.3, p_value_threshold = 0.05,
                           expression_threshold_for_gene_list = 20, minimum_cell_number = 10,
-                          genes_to_exclude = c(), exclude_vdj = FALSE, species = getOption("scAnalysisToolkit.species", "mouse"), ...) {
+                          genes_to_exclude = c(), exclude_vdj = FALSE, group_column = NULL,
+                          species = getOption("scAnalysisToolkit.species", "mouse")) {
     info <- species_info(species)
 
-    # Subset seurat object
-    scRNAseq <- subset(scRNAseq, subset = (str_detect(!!as.name(comparison), group1) | str_detect(!!as.name(comparison), group2)))
+    # Keep the two groups' cells: by exact group_column value, or by matching the group labels
+    # inside the sample (comparison) values
+    if (!is.null(group_column)) {
+        in_groups <- as.character(scRNAseq[[group_column, drop = TRUE]]) %in% c(group1, group2)
+        scRNAseq <- subset(scRNAseq, cells = colnames(scRNAseq)[in_groups])
+    } else {
+        scRNAseq <- subset(scRNAseq, subset = (str_detect(!!as.name(comparison), group1) | str_detect(!!as.name(comparison), group2)))
+    }
+
+    message('Cluster: ', cluster)
+
+    group1 <- stringr::fixed(group1)
+    group2 <- stringr::fixed(group2)
+
+    Idents(scRNAseq) <- comparison
+
+    # Check there are enough cells
+    cell_validation <- validate_cell_counts(scRNAseq, group_column %||% comparison, group1, group2,
+                                            minimum_cell_number, exact = !is.null(group_column))
+
+    message('Number of cells in group 1: ', cell_validation$n_group1)
+    message('Number of cells in group 2: ', cell_validation$n_group2)
+
+    if (!cell_validation$valid) {
+        warning(cell_validation$message)
+        return(list(
+            all_count = cell_validation$message,
+            UP_count = cell_validation$message,
+            DOWN_count = cell_validation$message,
+            results = NULL
+        ))
+    }
+
+    # Aggregate counts
+    counts <- AggregateExpression(scRNAseq, group.by = c(comparison, parameter_2),
+                                  assays = 'RNA', slot = 'counts', return.seurat = FALSE)
+
+    counts <- counts$RNA |>
+        as.data.frame() |>
+        rownames_to_column('genes') |>
+        as_tibble()
+
+    # Exclude requested genes (regex patterns and/or VDJ defaults)
+    excluded <- match_genes_to_exclude(counts$genes, genes_to_exclude, exclude_vdj)
+    if (any(excluded)) {
+        message('Excluding ', sum(excluded), ' genes matching exclusion patterns')
+    }
+    counts <- counts |>
+        filter(!excluded) |>
+        column_to_rownames('genes')
+
+    # Generate sample level metadata
+    colData <- data.frame(samples = colnames(counts))
+    colData <- colData |> mutate(samples = fct(.data$samples, levels = colnames(counts)))
+
+    if (!is.null(parameter_2)) {
+        colData <- colData  |> separate_wider_delim(cols = 'samples', delim = '_', names = c('samples', parameter_2))
+        colData <- colData |> mutate(!!parameter_2 := fct(!!as.name(parameter_2), levels = c(group1_parameter_2, group2_parameter_2)))
+
+        # Remove parameter_2 values from counts column names
+        counts <- counts |>
+            rename_with(~ str_remove(.x, paste0('_', group1_parameter_2, '$', '|_', group2_parameter_2, '$')), everything())
+    }
+
+    if (!is.null(group_column)) {
+        # Look each sample's group up in the metadata. AggregateExpression() writes '_' in group
+        # names as '-', so normalise the sample values the same way before matching.
+        sample_groups <- scRNAseq@meta.data |>
+            distinct(sample = str_replace_all(as.character(.data[[comparison]]), '_', '-'),
+                     group = as.character(.data[[group_column]]))
+        mixed <- unique(sample_groups$sample[duplicated(sample_groups$sample)])
+        if (length(mixed) > 0) {
+            stop('These samples have cells in both groups of `', group_column, '`: ',
+                 paste(mixed, collapse = ', '), call. = FALSE)
+        }
+        colData <- colData |>
+            mutate(condition = sample_groups$group[match(as.character(.data$samples), sample_groups$sample)])
+    } else {
+        colData <- colData |> mutate(condition = ifelse(grepl(str_replace_all(as.character(group1), '_', '-'), .data$samples), group1, group2))
+    }
+    colData <- colData |> mutate(condition = fct(.data$condition, levels = c(group1, group2)))
+
+    .deseq2_de(counts, colData, group1, group2, cluster, path, test_label = 'pseudobulk',
+               pca_label = 'Pseudobulk', design_formula = design_formula, parameter_2 = parameter_2,
+               group1_parameter_2 = group1_parameter_2, group2_parameter_2 = group2_parameter_2,
+               contrast = contrast, shrink_LFC = shrink_LFC, shrink_type = shrink_type,
+               FC_threshold = FC_threshold, p_value_threshold = p_value_threshold,
+               expression_threshold_for_gene_list = expression_threshold_for_gene_list, info = info)
+}
+
+
+#' Wilcoxon Differential Expression Analysis
+#'
+#' Performs differential expression analysis with Seurat's \code{FindMarkers()} Wilcoxon rank-sum
+#' test on the SCT or RNA assay, and adds per-group average expression (CPM) for the plots.
+#'
+#' @param scRNAseq Seurat object containing single-cell RNA-seq data
+#' @param comparison Character; metadata column name for comparison groups
+#' @param group1 Character; pattern to match for first group (control)
+#' @param group2 Character; pattern to match for second group (treatment)
+#' @param assay Character; `'SCT'` (default) or `'RNA'`. SCT tests the SCTransform data and takes
+#'   CPMs from the SCT counts; RNA tests the log-normalised RNA data and takes CPMs from the RNA
+#'   counts.
+#' @param is_integrated_subset Logical; SCT only. If TRUE, skips UMI recorrection
+#'   (\code{recorrect_umi = FALSE}) for subsets of an SCT-integrated object. Default FALSE
+#' @param cluster Character; cluster or cell type identifier. Default 'all_clusters'
+#' @param path Character; output directory path. Default './'
+#' @param FC_threshold Numeric; log2 fold change threshold for filtering. Default 0.3
+#' @param p_value_threshold Numeric; adjusted p-value threshold. Default 0.05
+#' @param min_fraction Numeric; minimum fraction of cells expressing a gene. Default 0.01
+#' @param minimum_cell_number Integer; minimum cells required per group. Default 30
+#' @param exclude_sex_chr_genes Logical; if TRUE, removes sex chromosome genes (Xist, Ddx3y, ... for
+#'   the chosen species) from results to avoid false positives from sex imbalance. Default FALSE
+#' @param genes_to_exclude Character vector of regular expressions; genes matching any
+#'   pattern are excluded from results. Plain gene names work as literal patterns.
+#'   Default c()
+#' @param exclude_vdj Logical; if TRUE, also exclude VDJ (immunoglobulin and T-cell
+#'   receptor) genes. Default FALSE
+#' @param species `"mouse"` or `"human"`; selects the gene-description table and the sex-chromosome
+#'   genes. Default `getOption("scAnalysisToolkit.species", "mouse")`
+#'
+#' @return List with elements:
+#'   \item{all_count}{Integer; number of significant DEGs}
+#'   \item{UP_count}{Integer; number of upregulated genes}
+#'   \item{DOWN_count}{Integer; number of downregulated genes}
+#'   \item{results}{Data frame; complete DE results with gene annotations and CPMs}
+#'
+#' @export
+DEG_FindMarkers_de <- function(scRNAseq, comparison, group1, group2, assay = c('SCT', 'RNA'),
+                               is_integrated_subset = FALSE, cluster = 'all_clusters', path = './',
+                               FC_threshold = 0.3, p_value_threshold = 0.05, min_fraction = 0.01,
+                               minimum_cell_number = 30, exclude_sex_chr_genes = FALSE,
+                               genes_to_exclude = c(), exclude_vdj = FALSE,
+                               species = getOption("scAnalysisToolkit.species", "mouse")) {
+    assay <- match.arg(assay)
+    info <- species_info(species)
 
     # Set Paths
     gene_lists_path <- here::here(path, 'gene_lists')
@@ -88,55 +226,255 @@ pseudobulk_de <- function(scRNAseq, comparison, group1, group2, cluster = 'all_c
         ))
     }
 
-  # Aggregate counts
-    if (!is.null(parameter_2)) {
-        counts <- AggregateExpression(scRNAseq, group.by = c(comparison, parameter_2),
-                                 assays = 'RNA',
-                                 slot = 'counts',
-                                 return.seurat = FALSE)
+    # Run the Wilcoxon test. UMI recorrection only exists for SCT.
+    results <- if (assay == 'SCT') {
+        FindMarkers(object = scRNAseq, ident.1 = group1, ident.2 = group2,
+                    assay = 'SCT', slot = 'data', test.use = 'wilcox',
+                    recorrect_umi = !is_integrated_subset, min.pct = min_fraction)
     } else {
-        counts <- AggregateExpression(scRNAseq, group.by = c(comparison),
-                                 assays = 'RNA',
-                                 slot = 'counts',
-                                 return.seurat = FALSE)
+        FindMarkers(object = scRNAseq, ident.1 = group1, ident.2 = group2,
+                    assay = 'RNA', slot = 'data', test.use = 'wilcox',
+                    min.pct = min_fraction)
     }
 
-    counts <- counts$RNA |>
-        as.data.frame() |>
+    # Per-group CPMs for the scatterplot axes
+    group_cpm <- if (assay == 'SCT') {
+        AggregateExpression(scRNAseq, group.by = c(comparison), assays = 'SCT', slot = 'counts')$SCT |>
+            as.data.frame() |>
+            mutate(across(where(is.numeric), ~ .x / sum(.x) * 1e6))
+    } else {
+        AggregateExpression(scRNAseq, group.by = c(comparison), assays = 'RNA', return.seurat = TRUE,
+                            normalization.method = 'RC', scale.factor = 1e6) |>
+            GetAssayData(assay = 'RNA', layer = 'data') |>
+            as.data.frame()
+    }
+    counts_CPM <- group_cpm |>
+        rownames_to_column(var = 'genes') |>
+        rename(
+            !!paste0('Avg_', group2) := all_of(as.character(group2) |> str_replace_all('_', '-')),
+            !!paste0('Avg_', group1) := all_of(as.character(group1) |> str_replace_all('_', '-'))
+        )
+
+    # Seurat's avg_log2FC is ident.1 (group1) over ident.2; flip it so positive means up in group2
+    results <- results |>
         rownames_to_column('genes') |>
-        as_tibble()
+        rename(
+            log2FoldChange = "avg_log2FC",
+            padj = "p_val_adj",
+            pvalue = "p_val"
+        ) |>
+        mutate(log2FoldChange = .data$log2FoldChange * -1) |>
+        .annotate_de_results(info, counts_CPM)
+
+    # Remove sex chromosome genes if requested
+    if (exclude_sex_chr_genes) {
+        n_removed <- sum(results$genes %in% info$sex_chr_genes)
+        if (n_removed > 0) {
+            message('Removing ', n_removed, ' sex chromosome genes from results')
+        }
+        results <- results |> filter(!.data$genes %in% info$sex_chr_genes)
+    }
 
     # Exclude requested genes (regex patterns and/or VDJ defaults)
-    excluded <- match_genes_to_exclude(counts$genes, genes_to_exclude, exclude_vdj)
+    excluded <- match_genes_to_exclude(results$genes, genes_to_exclude, exclude_vdj)
+    if (any(excluded)) {
+        message('Removing ', sum(excluded), ' genes matching exclusion patterns from results')
+    }
+    results <- results |> filter(!excluded)
+
+    counts <- .write_de_tables(results, gene_lists_path, cluster, 'Wilcox', group1, group2,
+                               FC_threshold, p_value_threshold)
+    c(counts, list(results = results))
+}
+
+
+#' Bulk RNA-seq Differential Expression Analysis
+#'
+#' Performs differential expression analysis using DESeq2 on bulk RNA-seq count data, with the
+#' same engine, designs, contrasts and shrinkage as [pseudobulk_de()]. Includes PCA visualization
+#' for quality control. Requires at least 2 biological replicates per group.
+#'
+#' @inheritParams pseudobulk_de
+#' @param counts_table Data frame; count matrix with genes as rows and samples as columns,
+#'   must include a 'genes' column
+#' @param group1 Character; first group (control). Matched inside the sample names, or equal to a
+#'   value of `group_column` when that is set
+#' @param group2 Character; second group (treatment), matched like `group1`
+#' @param cluster Character; identifier for the dataset. Default ''
+#' @param sample_info Data frame or NULL; one row per sample, with a `samples` column matching the
+#'   column names of `counts_table` and any covariates (group, sex, batch, ...). Its columns can be
+#'   used by `group_column`, `parameter_2`, `design_formula` and `contrast`. Default NULL
+#' @param group_column Character or NULL; a `sample_info` column whose values are exactly `group1` /
+#'   `group2`. Samples in neither group are dropped. NULL (default) matches the group labels inside
+#'   the sample names.
+#' @param design_formula Formula; custom design formula. Variables other than `condition` must be
+#'   columns of `sample_info`. Default NULL (uses ~condition)
+#' @param parameter_2 Character; name of a second factor, a column of `sample_info`. Default NULL
+#'
+#' @return List with elements:
+#'   \item{all_count}{Integer; number of significant DEGs}
+#'   \item{UP_count}{Integer; number of upregulated genes}
+#'   \item{DOWN_count}{Integer; number of downregulated genes}
+#'   \item{results}{Data frame; complete DE results with gene annotations and counts}
+#'   \item{dds}{The fitted DESeqDataSet}
+#'   \item{contrast_labels}{List; the plot labels describing the comparison the contrast encodes}
+#'
+#' @export
+bulk_analysis_de <- function(counts_table, group1, group2, cluster = '', path = './',
+                             sample_info = NULL, group_column = NULL, shrink_LFC = FALSE,
+                             design_formula = NULL, parameter_2 = NULL, group1_parameter_2 = NULL,
+                             group2_parameter_2 = NULL, contrast = NULL, shrink_type = NULL,
+                             FC_threshold = 0.3, p_value_threshold = 0.05,
+                             expression_threshold_for_gene_list = 20, genes_to_exclude = c(),
+                             exclude_vdj = FALSE,
+                             species = getOption("scAnalysisToolkit.species", "mouse")) {
+    info <- species_info(species)
+
+    message('Cluster: ', cluster)
+
+    group1 <- stringr::fixed(group1)
+    group2 <- stringr::fixed(group2)
+
+    counts <- tibble(counts_table) |> column_to_rownames('genes')
+
+    # Exclude requested genes (regex patterns and/or VDJ defaults)
+    excluded <- match_genes_to_exclude(rownames(counts), genes_to_exclude, exclude_vdj)
     if (any(excluded)) {
         message('Excluding ', sum(excluded), ' genes matching exclusion patterns')
     }
-    counts <- counts |>
-        filter(!excluded) |>
-        column_to_rownames('genes')
+    counts <- counts[!excluded, , drop = FALSE]
 
-    # Generate sample level metadata
+    # Sample table: covariates from sample_info, group from group_column or the sample names
     colData <- data.frame(samples = colnames(counts))
-    colData <- colData |> mutate(samples = fct(.data$samples, levels = colnames(counts)))
-
-    if (!is.null(parameter_2)) {
-        colData <- colData  |> separate_wider_delim(cols = 'samples', delim = '_', names = c('samples', parameter_2)) 
-        colData <- colData |> mutate(!!parameter_2 := fct(!!as.name(parameter_2), levels = c(group1_parameter_2, group2_parameter_2)))
-
-        # Remove parameter_2 values from counts column names
-        counts <- counts |>
-            rename_with(~ str_remove(.x, paste0('_', group1_parameter_2, '$', '|_', group2_parameter_2, '$')), everything())
+    if (!is.null(sample_info)) {
+        if (!'samples' %in% names(sample_info)) {
+            stop('`sample_info` needs a `samples` column matching the count columns.', call. = FALSE)
+        }
+        sample_info <- sample_info |> mutate(samples = as.character(.data$samples))
+        unmatched <- c(setdiff(colData$samples, sample_info$samples), setdiff(sample_info$samples, colData$samples))
+        if (length(unmatched) > 0) {
+            stop('Samples present in only one of `counts_table` and `sample_info`: ',
+                 paste(unmatched, collapse = ', '), call. = FALSE)
+        }
+        colData <- colData |> left_join(sample_info, by = 'samples')
+    } else {
+        needs_table <- c(parameter_2, group_column,
+                         setdiff(if (!is.null(design_formula)) all.vars(design_formula), 'condition'))
+        if (length(needs_table) > 0) {
+            stop('`', paste(needs_table, collapse = '`, `'), '` must be a column of `sample_info`; ',
+                 'pass a sample table to use it.', call. = FALSE)
+        }
     }
-        colData <- colData |> mutate(condition = ifelse(grepl(str_replace_all(as.character(group1), '_', '-'), .data$samples), group1, group2))
 
-        colData  <- colData |> mutate(condition = fct(.data$condition, levels = c(group1, group2)))
+    if (!is.null(group_column)) {
+        in_groups <- as.character(colData[[group_column]]) %in% c(group1, group2)
+        counts <- counts[, in_groups, drop = FALSE]
+        colData <- colData[in_groups, , drop = FALSE] |>
+            mutate(condition = as.character(.data[[group_column]]))
+    } else {
+        colData <- colData |> mutate(condition = ifelse(grepl(group1, .data$samples), group1, group2))
+    }
+    colData <- colData |> mutate(condition = fct(.data$condition, levels = c(group1, group2)))
 
-    
-  # # Filter
-    # counts <- counts |>
-    #     mutate(row_sums = rowSums(counts)) |>
-    #     filter(.data$row_sums >= 10) |>
-    #     dplyr::select(-any_of("row_sums"))
+    .deseq2_de(counts, colData, group1, group2, cluster, path, test_label = 'bulk',
+               pca_label = 'Bulk', design_formula = design_formula, parameter_2 = parameter_2,
+               group1_parameter_2 = group1_parameter_2, group2_parameter_2 = group2_parameter_2,
+               contrast = contrast, shrink_LFC = shrink_LFC, shrink_type = shrink_type,
+               FC_threshold = FC_threshold, p_value_threshold = p_value_threshold,
+               expression_threshold_for_gene_list = expression_threshold_for_gene_list, info = info)
+}
+
+
+#' Add gene descriptions and per-group average expression to a DE results table
+#'
+#' @param results Data frame with a `genes` column
+#' @param info List from `species_info()`
+#' @param expression_table Data frame of per-group averages with a `genes` column
+#'
+#' @return `results` with `description` and the expression columns joined on
+#'
+#' @noRd
+.annotate_de_results <- function(results, info, expression_table) {
+    results |>
+        left_join(y = unique(info$gene_annotations[, c('gene_name', 'description')]),
+                  by = c('genes' = 'gene_name')) |>
+        left_join(y = expression_table, by = 'genes')
+}
+
+#' Filter DE results, write the three gene-list CSVs and count the DEGs
+#'
+#' Shared by the pseudobulk, Wilcoxon and bulk cores. Writes, into `gene_lists_path`:
+#' `ALL_GENES_DEG_Analysis_<cluster>_<test>_<g2>_vs_<g1><file_tag>_.csv` (every tested gene),
+#' and `DEG_UP_in_<g2>_...` / `DEG_DOWN_in_<g2>_...` (the significant genes in each direction).
+#'
+#' @param results Annotated DE results (`genes`, `log2FoldChange`, `padj`, ...)
+#' @param gene_lists_path Directory for the CSVs
+#' @param cluster,test_label,group1,group2 Pieces of the file names
+#' @param FC_threshold,p_value_threshold Significance cut-offs
+#' @param file_tag Contrast-specific filename suffix (pseudobulk); '' otherwise
+#' @param expression_columns,expression_threshold Optional: also require one of these two
+#'   average-expression columns to exceed the threshold (DESeq2 paths)
+#'
+#' @return List of `all_count`, `UP_count`, `DOWN_count`
+#'
+#' @noRd
+.write_de_tables <- function(results, gene_lists_path, cluster, test_label, group1, group2,
+                             FC_threshold, p_value_threshold, file_tag = '',
+                             expression_columns = NULL, expression_threshold = NULL) {
+    results_filtered <- results |>
+        filter(.data$padj < p_value_threshold,
+               .data$log2FoldChange >= FC_threshold | .data$log2FoldChange <= -1 * FC_threshold)
+    if (!is.null(expression_columns)) {
+        results_filtered <- results_filtered |>
+            filter(.data[[expression_columns[2]]] > expression_threshold |
+                   .data[[expression_columns[1]]] > expression_threshold)
+    }
+    results_filtered <- results_filtered |> arrange(.data$padj)
+
+    results_filtered_UP <- filter(results_filtered, .data$log2FoldChange >= FC_threshold)
+    results_filtered_DOWN <- filter(results_filtered, .data$log2FoldChange <= -1 * FC_threshold)
+
+    csv_name <- function(prefix) {
+        paste0(paste(c(prefix, cluster, test_label, as.character(group2), 'vs', as.character(group1)),
+                     collapse = '_'), file_tag, '_.csv')
+    }
+    write.csv(results |> arrange(.data$padj),
+              file = here::here(gene_lists_path, csv_name('ALL_GENES_DEG_Analysis')))
+    write.csv(results_filtered_UP |> arrange(.data$padj, desc(.data$log2FoldChange)),
+              file = here::here(gene_lists_path, csv_name(c('DEG_UP_in', as.character(group2)))))
+    write.csv(results_filtered_DOWN |> arrange(.data$padj, .data$log2FoldChange),
+              file = here::here(gene_lists_path, csv_name(c('DEG_DOWN_in', as.character(group2)))))
+
+    list(
+        all_count = nrow(results_filtered),
+        UP_count = nrow(results_filtered_UP),
+        DOWN_count = nrow(results_filtered_DOWN)
+    )
+}
+
+
+#' Shared DESeq2 engine for the pseudobulk and bulk cores
+#'
+#' Everything after the count matrix and sample table exist: the replicate check, the design and
+#' reference levels, the gene filter, contrast labelling, the PCA, `DESeq()`, shrinkage and
+#' results, per-group and per-stratum averages, and the gene-list CSVs.
+#'
+#' @param counts Genes x samples count table (row names are genes), exclusions already applied
+#' @param colData Sample table: `samples`, `condition` (factor with levels `group1`, `group2`) and
+#'   any covariates, one row per column of `counts`, in the same order
+#' @param test_label,pca_label Pieces of the output file names (`'pseudobulk'` / `'Pseudobulk'`,
+#'   `'bulk'` / `'Bulk'`)
+#' @param info List from `species_info()`
+#'
+#' @return List of the counts, `results`, `dds` and `contrast_labels`, or the failure list
+#'
+#' @noRd
+.deseq2_de <- function(counts, colData, group1, group2, cluster, path, test_label, pca_label,
+                       design_formula, parameter_2, group1_parameter_2, group2_parameter_2,
+                       contrast, shrink_LFC, shrink_type, FC_threshold, p_value_threshold,
+                       expression_threshold_for_gene_list, info) {
+    gene_lists_path <- here::here(path, 'gene_lists')
+    dir.create(gene_lists_path, showWarnings = FALSE, recursive = TRUE)
 
     message('Group 1 replicates: ', nrow(colData |> filter(.data$condition == group1)))
     message('Group 2 replicates: ', nrow(colData |> filter(.data$condition == group2)))
@@ -191,10 +529,10 @@ pseudobulk_de <- function(scRNAseq, comparison, group1, group2, cluster = 'all_c
     dir.create(local_figures_path, showWarnings = FALSE, recursive = TRUE)
 
     DESeq2::plotPCA(rld, ntop = 500, intgroup = 'condition')
-    ggsave(filename = paste0('Pseudobulk_PCA_', cluster, file_tag, '.pdf'), path = local_figures_path)
+    ggsave(filename = paste0(pca_label, '_PCA_', cluster, file_tag, '.pdf'), path = local_figures_path)
 
     PCA_table <- DESeq2::plotPCA(rld, ntop = 500, intgroup = 'condition', returnData = TRUE)
-    write.csv(PCA_table, file = here::here(path, paste0(paste('PCA_pseudobulk', cluster, group2, 'vs', group1, sep = '_'), file_tag, '_.csv')))
+    write.csv(PCA_table, file = here::here(path, paste0(paste(paste0('PCA_', test_label), cluster, group2, 'vs', group1, sep = '_'), file_tag, '_.csv')))
 
     # Run DESeq2
     dds <- DESeq2::DESeq(dds)
@@ -248,16 +586,18 @@ pseudobulk_de <- function(scRNAseq, comparison, group1, group2, cluster = 'all_c
 
     # Get Normalized Counts
     normalized_counts_matrix <- DESeq2::counts(dds, normalized = TRUE)
+    # Group averages from each sample's condition, so any sample naming works
+    group_mean <- function(group) {
+        unname(apply(normalized_counts_matrix[, colData$condition == as.character(group), drop = FALSE], 1, mean))
+    }
     normalized_counts <- normalized_counts_matrix |>
         as.data.frame() |>
         rownames_to_column('genes') |>
         as_tibble() |>
-        rowwise() |>
         mutate(
-            !!paste0('Avg_', group2) := mean(c_across(contains(str_replace_all(as.character(group2), '_', '-')))),
-            !!paste0('Avg_', group1) := mean(c_across(contains(str_replace_all(as.character(group1), '_', '-'))))
-        ) |>
-        ungroup()
+            !!paste0('Avg_', group2) := group_mean(group2),
+            !!paste0('Avg_', group1) := group_mean(group1)
+        )
 
     # Add per-stratum averages so the scatterplot can show the groups the contrast actually
     # compared. Derived from colData rather than from parameter_2, so the columns exist for
@@ -266,8 +606,12 @@ pseudobulk_de <- function(scRNAseq, comparison, group1, group2, cluster = 'all_c
     # column names above.
     # Only discrete columns qualify: as.factor() on a continuous covariate would make one
     # "stratum" per unique value.
+    # Only the second factor and the design's own variables: a bulk sample table can carry other
+    # columns (the group column, unrelated covariates) whose averages would clutter the results or
+    # collide with the Avg_<group> columns.
     stratum_vars <- names(select(colData, where(is.factor) | where(is.character),
                                  -any_of(c('samples', 'condition'))))
+    stratum_vars <- intersect(stratum_vars, c(parameter_2, all.vars(DESeq2::design(dds))))
     if (length(stratum_vars)) {
         avg_columns <- list()
         # as.character() matters: samples may be a factor, and indexing a matrix with a factor
@@ -299,501 +643,19 @@ pseudobulk_de <- function(scRNAseq, comparison, group1, group2, cluster = 'all_c
     # Add gene annotations
     results <- results |>
         rownames_to_column('genes') |>
-        left_join(y = unique(info$gene_annotations[, c('gene_name', 'description')]),
-                 by = c('genes' = 'gene_name')) |>
-        left_join(y = normalized_counts, by = c('genes' = 'genes'))
+        .annotate_de_results(info, normalized_counts)
 
-    # Filter results. Threshold on the two groups the contrast actually compared, so the
-    # reported counts and gene lists describe the same comparison as the plots.
+    # Filter on the two groups the contrast actually compared, so the reported counts and gene
+    # lists describe the same comparison as the plots. file_tag keeps different contrasts on the
+    # same cluster from overwriting each other's CSVs; it is '' for the default design.
     filter_columns <- c(contrast_labels$x_column, contrast_labels$y_column)
     if (!all(filter_columns %in% names(results))) {
         filter_columns <- c(paste0('Avg_', group1), paste0('Avg_', group2))
     }
-    results_filtered <- filter(
-        results,
-        .data$padj < p_value_threshold &
-            ((!!sym(filter_columns[2]) > expression_threshold_for_gene_list) |
-             (!!sym(filter_columns[1]) > expression_threshold_for_gene_list)) &
-            (.data$log2FoldChange >= FC_threshold | .data$log2FoldChange <= -1 * FC_threshold)
-    ) |>
-        arrange(.data$padj)
-
-    results_filtered_UP <- filter(results_filtered, .data$log2FoldChange >= FC_threshold)
-    results_filtered_DOWN <- filter(results_filtered, .data$log2FoldChange <= -1 * FC_threshold)
-
-    # Write results to CSV files. file_tag keeps different contrasts on the same cluster from
-    # overwriting each other; it is '' for the default design.
-    write.csv(results |> arrange(.data$padj),
-             file = here::here(gene_lists_path, paste0(paste('ALL_GENES_DEG_Analysis', cluster, 'pseudobulk', group2, 'vs', group1, sep = '_'), file_tag, '_.csv')))
-    write.csv(results_filtered_UP |> arrange(.data$padj, desc(.data$log2FoldChange)),
-             file = here::here(gene_lists_path, paste0(paste('DEG_UP_in', group2, cluster, 'pseudobulk', group2, 'vs', group1, sep = '_'), file_tag, '_.csv')))
-    write.csv(results_filtered_DOWN |> arrange(.data$padj, .data$log2FoldChange),
-             file = here::here(gene_lists_path, paste0(paste('DEG_DOWN_in', group2, cluster, 'pseudobulk', group2, 'vs', group1, sep = '_'), file_tag, '_.csv')))
-
-    # Return counts and results
-    list(
-        all_count = nrow(results_filtered),
-        UP_count = nrow(results_filtered_UP),
-        DOWN_count = nrow(results_filtered_DOWN),
-        results = results,
-        dds = dds,
-        contrast_labels = contrast_labels
-    )
-}
-
-
-#' Wilcoxon Differential Expression Analysis for RNA Assay
-#'
-#' Performs differential expression analysis using Seurat's FindMarkers function
-#' with Wilcoxon rank-sum test on the RNA assay. Calculates counts per million (CPM)
-#' for visualization and filtering. Suitable for non-normalized or log-normalized data.
-#'
-#' @param scRNAseq Seurat object containing single-cell RNA-seq data
-#' @param comparison Character; metadata column name for comparison groups
-#' @param group1 Character; pattern to match for first group (control)
-#' @param group2 Character; pattern to match for second group (treatment)
-#' @param cluster Character; cluster or cell type identifier. Default 'all_clusters'
-#' @param path Character; output directory path. Default './'
-#' @param FC_threshold Numeric; log2 fold change threshold for filtering. Default 0.3
-#' @param p_value_threshold Numeric; adjusted p-value threshold. Default 0.05
-#' @param min_fraction Numeric; minimum fraction of cells expressing a gene. Default 0.01
-#' @param minimum_cell_number Integer; minimum cells required per group. Default 30
-#' @param exclude_sex_chr_genes Logical; if TRUE, removes sex chromosome genes (Xist, Ddx3y, ... for the chosen species)
-#'   from results to avoid false positives from sex imbalance. Default FALSE
-#' @param genes_to_exclude Character vector of regular expressions; genes matching any
-#'   pattern are excluded from results. Plain gene names work as literal patterns.
-#'   Default c()
-#' @param exclude_vdj Logical; if TRUE, also exclude VDJ (immunoglobulin and T-cell
-#'   receptor) genes. Default FALSE
-#' @param species `"mouse"` or `"human"`; selects the gene-description table and the sex-chromosome
-#'   genes. Default `getOption("scAnalysisToolkit.species", "mouse")`
-#' @param ... Additional arguments (unused)
-#'
-#' @return List with elements:
-#'   \item{all_count}{Integer; number of significant DEGs}
-#'   \item{UP_count}{Integer; number of upregulated genes}
-#'   \item{DOWN_count}{Integer; number of downregulated genes}
-#'   \item{results}{Data frame; complete DE results with gene annotations and CPMs}
-#'
-#' @export
-DEG_FindMarkers_RNA_assay_de <- function(scRNAseq, comparison, group1, group2,
-                                         cluster = 'all_clusters', path = './',
-                                         FC_threshold = 0.3, p_value_threshold = 0.05,
-                                         min_fraction = 0.01, minimum_cell_number = 30,
-                                         exclude_sex_chr_genes = FALSE,
-                                         genes_to_exclude = c(), exclude_vdj = FALSE, species = getOption("scAnalysisToolkit.species", "mouse"), ...) {
-    info <- species_info(species)
-
-    # Set Paths
-    gene_lists_path <- here::here(path, 'gene_lists')
-    dir.create(gene_lists_path, showWarnings = FALSE, recursive = TRUE)
-
-    message('Cluster: ', cluster)
-
-    group1 <- stringr::fixed(group1)
-    group2 <- stringr::fixed(group2)
-
-    Idents(scRNAseq) <- comparison
-
-    # Check there are enough cells
-    cell_validation <- validate_cell_counts(scRNAseq, comparison, group1, group2, minimum_cell_number)
-
-    message('Number of cells in group 1: ', cell_validation$n_group1)
-    message('Number of cells in group 2: ', cell_validation$n_group2)
-
-    if (!cell_validation$valid) {
-        warning(cell_validation$message)
-        return(list(
-            all_count = cell_validation$message,
-            UP_count = cell_validation$message,
-            DOWN_count = cell_validation$message,
-            results = NULL
-        ))
-    }
-
-    # Run FindMarkers
-    results <- FindMarkers(object = scRNAseq, ident.1 = group1, ident.2 = group2,
-                          assay = 'RNA', slot = 'data', test.use = 'wilcox',
-                          min.pct = min_fraction)
-
-    # Calculate CPMs
-    scRNAseq_CPM <- scRNAseq |> AggregateExpression(group.by = c(comparison),
-                                        assays = 'RNA',
-                                        return.seurat = TRUE,
-                                        normalization.method = 'RC',
-                                        scale.factor = 1e6)
-
-    counts_CPM <- scRNAseq_CPM |> GetAssayData(assay = 'RNA', layer = 'data') |>
-                            as.data.frame() |>
-                            rownames_to_column(var = 'gene') |>
-                            rename(
-                                !!paste0('Avg_', group2) := all_of(as.character(group2) |> str_replace_all('_', '-')),
-                                !!paste0('Avg_', group1) := all_of(as.character(group1) |> str_replace_all('_', '-'))
-                            )
-
-    # Add gene annotations
-    results <- results |>
-                    rownames_to_column('genes') |>
-                    rename(
-                        log2FoldChange = "avg_log2FC",
-                        padj = "p_val_adj",
-                        pvalue = "p_val"
-                    ) |>
-                    mutate(log2FoldChange = .data$log2FoldChange * -1) |>
-                    left_join(y = unique(info$gene_annotations[, c('gene_name', 'description')]),
-                             by = c('genes' = 'gene_name')) |>
-                    left_join(y = counts_CPM, by = c('genes' = 'gene'))
-
-    # Remove sex chromosome genes if requested
-    if (exclude_sex_chr_genes) {
-        sex_chr_genes <- info$sex_chr_genes
-        n_removed <- sum(results$genes %in% sex_chr_genes)
-        if (n_removed > 0) {
-            message('Removing ', n_removed, ' sex chromosome genes from results')
-        }
-        results <- results |> filter(!.data$genes %in% sex_chr_genes)
-    }
-
-    # Exclude requested genes (regex patterns and/or VDJ defaults)
-    excluded <- match_genes_to_exclude(results$genes, genes_to_exclude, exclude_vdj)
-    if (any(excluded)) {
-        message('Removing ', sum(excluded), ' genes matching exclusion patterns from results')
-    }
-    results <- results |> filter(!excluded)
-
-    # Filter results
-    results_filtered <- filter(results,
-                               .data$padj < p_value_threshold &
-                               (.data$log2FoldChange >= FC_threshold | .data$log2FoldChange <= -1 * FC_threshold)) |>
-                        arrange(.data$padj)
-
-    results_filtered_UP <- filter(results_filtered, .data$log2FoldChange >= FC_threshold)
-    results_filtered_DOWN <- filter(results_filtered, .data$log2FoldChange <= -1 * FC_threshold)
-
-    # Write results to CSV files
-    write.csv(results_filtered |> arrange(.data$padj),
-             file = here::here(gene_lists_path, paste('ALL_GENES_DEG_Analysis', cluster, 'Wilcox', group2, 'vs', group1, '.csv', sep = '_')))
-    write.csv(results_filtered_UP |> arrange(.data$padj, desc(.data$log2FoldChange)),
-             file = here::here(gene_lists_path, paste('DEG_UP_in', group2, cluster, 'Wilcox', group2, 'vs', group1, '.csv', sep = '_')))
-    write.csv(results_filtered_DOWN |> arrange(.data$padj, .data$log2FoldChange),
-             file = here::here(gene_lists_path, paste('DEG_DOWN_in', group2, cluster, 'Wilcox', group2, 'vs', group1, '.csv', sep = '_')))
-
-    # Return counts and results
-    list(
-        all_count = nrow(results_filtered),
-        UP_count = nrow(results_filtered_UP),
-        DOWN_count = nrow(results_filtered_DOWN),
-        results = results
-    )
-}
-
-
-#' Wilcoxon Differential Expression Analysis for SCT Assay
-#'
-#' Performs differential expression analysis using Seurat's FindMarkers function
-#' with Wilcoxon rank-sum test on the SCTransform-normalized assay. Calculates CPMs
-#' from SCT counts for visualization. Handles integrated datasets with optional
-#' UMI recorrection.
-#'
-#' @param scRNAseq Seurat object containing SCT-normalized single-cell RNA-seq data
-#' @param comparison Character; metadata column name for comparison groups
-#' @param group1 Character; pattern to match for first group (control)
-#' @param group2 Character; pattern to match for second group (treatment)
-#' @param is_integrated_subset Logical; if TRUE, skips UMI recorrection for integrated
-#'   subset objects. Default FALSE
-#' @param cluster Character; cluster or cell type identifier. Default 'all_clusters'
-#' @param path Character; output directory path. Default './'
-#' @param FC_threshold Numeric; log2 fold change threshold for filtering. Default 0.3
-#' @param p_value_threshold Numeric; adjusted p-value threshold. Default 0.05
-#' @param min_fraction Numeric; minimum fraction of cells expressing a gene. Default 0.01
-#' @param expression_threshold_for_gene_list Numeric; minimum average CPM for filtering.
-#'   Default 20
-#' @param minimum_cell_number Integer; minimum cells required per group. Default 30
-#' @param exclude_sex_chr_genes Logical; if TRUE, removes sex chromosome genes (Xist, Ddx3y, ... for the chosen species)
-#'   from results to avoid false positives from sex imbalance. Default FALSE
-#' @param genes_to_exclude Character vector of regular expressions; genes matching any
-#'   pattern are excluded from results. Plain gene names work as literal patterns.
-#'   Default c()
-#' @param exclude_vdj Logical; if TRUE, also exclude VDJ (immunoglobulin and T-cell
-#'   receptor) genes. Default FALSE
-#' @param species `"mouse"` or `"human"`; selects the gene-description table and the sex-chromosome
-#'   genes. Default `getOption("scAnalysisToolkit.species", "mouse")`
-#' @param ... Additional arguments (unused)
-#'
-#' @return List with elements:
-#'   \item{all_count}{Integer; number of significant DEGs}
-#'   \item{UP_count}{Integer; number of upregulated genes}
-#'   \item{DOWN_count}{Integer; number of downregulated genes}
-#'   \item{results}{Data frame; complete DE results with gene annotations and CPMs}
-#'
-#' @export
-DEG_FindMarkers_SCT_assay_de <- function(scRNAseq, comparison, group1, group2, is_integrated_subset = FALSE,
-                                         cluster = 'all_clusters', path = './', FC_threshold = 0.3,
-                                         p_value_threshold = 0.05, min_fraction = 0.01, expression_threshold_for_gene_list = 20,
-                                         minimum_cell_number = 30, exclude_sex_chr_genes = FALSE,
-                                         genes_to_exclude = c(), exclude_vdj = FALSE, species = getOption("scAnalysisToolkit.species", "mouse"), ...) {
-    info <- species_info(species)
-
-    # Set Paths
-    gene_lists_path <- here::here(path, 'gene_lists')
-    dir.create(gene_lists_path, showWarnings = FALSE, recursive = TRUE)
-
-    message('Cluster: ', cluster)
-
-    group1 <- stringr::fixed(group1)
-    group2 <- stringr::fixed(group2)
-
-    Idents(scRNAseq) <- comparison
-
-    message('Number of cells in group 1: ', scRNAseq@meta.data |> filter(str_detect(!!as.name(comparison), group1)) |> nrow())
-    message('Number of cells in group 2: ', scRNAseq@meta.data |> filter(str_detect(!!as.name(comparison), group2)) |> nrow())
-
-    # Check there are enough cells
-    cell_validation <- validate_cell_counts(scRNAseq, comparison, group1, group2, minimum_cell_number)
-
-    if (!cell_validation$valid) {
-        warning(cell_validation$message)
-        return(list(
-            all_count = cell_validation$message,
-            UP_count = cell_validation$message,
-            DOWN_count = cell_validation$message,
-            results = NULL
-        ))
-    }
-
-    # Run Wilcox test
-    results <- FindMarkers(object = scRNAseq, ident.1 = group1, ident.2 = group2,
-                          assay = 'SCT', slot = 'data', test.use = 'wilcox',
-                          recorrect_umi = !is_integrated_subset, min.pct = min_fraction)
-
-
-    # Aggregate expression and calculate CPMs
-    scRNAseq_CPM <- scRNAseq |> AggregateExpression(group.by = c(comparison),
-                                                     assays = 'SCT',
-                                                     slot = 'counts')
-
-
-    # Calculating CPMs
-    counts_CPM <- scRNAseq_CPM$SCT |>
-        as.data.frame() |>
-        mutate(across(where(is.numeric), ~ .x / sum(.x) * 1e6)) |>
-        rownames_to_column(var = 'gene') |>
-        rename(
-            !!paste0('Avg_', group2) := all_of(as.character(group2) |> str_replace_all('_', '-')),
-            !!paste0('Avg_', group1) := all_of(as.character(group1)|> str_replace_all('_', '-'))
-        )
-
-    # Add gene annotations
-    results <- results |>
-        rownames_to_column('genes') |>
-        rename(
-            log2FoldChange = "avg_log2FC",
-            padj = "p_val_adj",
-            pvalue = "p_val"
-        ) |>
-        mutate(log2FoldChange = .data$log2FoldChange * -1) |>
-        left_join(y = unique(info$gene_annotations[, c('gene_name', 'description')]),
-                 by = c('genes' = 'gene_name')) |>
-        left_join(y = counts_CPM, by = c('genes' = 'gene'))
-
-    # Remove sex chromosome genes if requested
-    if (exclude_sex_chr_genes) {
-        sex_chr_genes <- info$sex_chr_genes
-        n_removed <- sum(results$genes %in% sex_chr_genes)
-        if (n_removed > 0) {
-            message('Removing ', n_removed, ' sex chromosome genes from results')
-        }
-        results <- results |> filter(!.data$genes %in% sex_chr_genes)
-    }
-
-    # Exclude requested genes (regex patterns and/or VDJ defaults)
-    excluded <- match_genes_to_exclude(results$genes, genes_to_exclude, exclude_vdj)
-    if (any(excluded)) {
-        message('Removing ', sum(excluded), ' genes matching exclusion patterns from results')
-    }
-    results <- results |> filter(!excluded)
-
-    # Filter results
-    results_filtered <- filter(
-        results,
-        .data$padj < p_value_threshold &
-            (.data$log2FoldChange >= FC_threshold | .data$log2FoldChange <= -1 * FC_threshold)
-    ) |>
-        arrange(.data$padj)
-
-    results_filtered_UP <- filter(results_filtered, .data$log2FoldChange >= FC_threshold)
-    results_filtered_DOWN <- filter(results_filtered, .data$log2FoldChange <= -1 * FC_threshold)
-
-    # Write results to CSV files
-    write.csv(results |> arrange(.data$padj),
-             file = here::here(gene_lists_path, paste('ALL_GENES_DEG_Analysis', cluster, 'Wilcox', group2, 'vs', group1, '.csv', sep = '_')))
-    write.csv(results_filtered_UP |> arrange(.data$padj, desc(.data$log2FoldChange)),
-             file = here::here(gene_lists_path, paste('DEG_UP_in', group2, cluster, 'Wilcox', group2, 'vs', group1, '.csv', sep = '_')))
-    write.csv(results_filtered_DOWN |> arrange(.data$padj, .data$log2FoldChange),
-             file = here::here(gene_lists_path, paste('DEG_DOWN_in', group2, cluster, 'Wilcox', group2, 'vs', group1, '.csv', sep = '_')))
-
-    # Return counts and results
-    list(
-        all_count = nrow(results_filtered),
-        UP_count = nrow(results_filtered_UP),
-        DOWN_count = nrow(results_filtered_DOWN),
-        results = results
-    )
-}
-
-
-#' Bulk RNA-seq Differential Expression Analysis
-#'
-#' Performs differential expression analysis using DESeq2 on bulk RNA-seq count data.
-#' Uses DESeq2's negative binomial model for statistical testing and includes PCA
-#' visualization for quality control. Requires at least 2 biological replicates per group.
-#'
-#' @param counts_table Data frame; count matrix with genes as rows and samples as columns,
-#'   must include a 'genes' column
-#' @param comparison Character; column name in metadata for comparison groups. Default 'Groups'
-#' @param group1 Character; pattern to match for first group (control)
-#' @param group2 Character; pattern to match for second group (treatment)
-#' @param cluster Character; identifier for the dataset. Default ''
-#' @param path Character; output directory path. Default './'
-#' @param FC_threshold Numeric; log2 fold change threshold for filtering. Default 0.3
-#' @param p_value_threshold Numeric; adjusted p-value threshold. Default 0.05
-#' @param expression_threshold_for_gene_list Numeric; minimum average normalized counts
-#'   for a gene to be included in filtered gene lists. Default 20
-#' @param genes_to_exclude Character vector of regular expressions; genes matching any
-#'   pattern are excluded from analysis. Plain gene names work as literal patterns.
-#'   Default c()
-#' @param exclude_vdj Logical; if TRUE, also exclude VDJ (immunoglobulin and T-cell
-#'   receptor) genes. Default FALSE
-#' @param species `"mouse"` or `"human"`; selects the gene-description table and the sex-chromosome
-#'   genes. Default `getOption("scAnalysisToolkit.species", "mouse")`
-#' @param ... Additional arguments (unused)
-#'
-#' @return List with elements:
-#'   \item{all_count}{Integer; number of significant DEGs}
-#'   \item{UP_count}{Integer; number of upregulated genes}
-#'   \item{DOWN_count}{Integer; number of downregulated genes}
-#'   \item{results}{Data frame; complete DE results with gene annotations and counts}
-#'
-#' @export
-bulk_analysis_de <- function(counts_table, comparison = 'Groups', group1, group2,
-                             cluster = '', path = './', FC_threshold = 0.3,
-                             p_value_threshold = 0.05,
-                             expression_threshold_for_gene_list = 20,
-                             genes_to_exclude = c(), exclude_vdj = FALSE, species = getOption("scAnalysisToolkit.species", "mouse"), ...) {
-    info <- species_info(species)
-
-    # Set Paths
-    gene_lists_path <- here::here(path, 'gene_lists')
-    dir.create(gene_lists_path, showWarnings = FALSE, recursive = TRUE)
-
-    message('Cluster: ', cluster)
-
-    group1 <- stringr::fixed(group1)
-    group2 <- stringr::fixed(group2)
-
-    counts <- tibble(counts_table) |> column_to_rownames('genes')
-
-    # Exclude requested genes (regex patterns and/or VDJ defaults)
-    excluded <- match_genes_to_exclude(rownames(counts), genes_to_exclude, exclude_vdj)
-    if (any(excluded)) {
-        message('Excluding ', sum(excluded), ' genes matching exclusion patterns')
-    }
-    counts <- counts[!excluded, , drop = FALSE]
-
-    # Generate sample level metadata
-    colData <- data.frame(samples = colnames(counts)) |>
-                mutate(condition = ifelse(grepl(group1, .data$samples), group1, group2))
-
-    # Filter
-    counts <- counts |> mutate(row_sums = rowSums(counts)) |>
-              filter(.data$row_sums >= 10) |> dplyr::select(-any_of("row_sums"))
-
-    message('Group 1 replicates: ', nrow(colData |> filter(.data$condition == group1)))
-    message('Group 2 replicates: ', nrow(colData |> filter(.data$condition == group2)))
-
-    # Check for sufficient replicates
-    if ((length(unique(colData$condition)) != 2) |
-        (nrow(colData |> filter(.data$condition == group1)) < 2) |
-        (nrow(colData |> filter(.data$condition == group2)) < 2)) {
-        warning('Not enough biological replicates per group (minimum 2 per group required)')
-        return(list(
-            all_count = 'Not enough biological replicates per group',
-            UP_count = 'Not enough biological replicates per group',
-            DOWN_count = 'Not enough biological replicates per group',
-            results = NULL
-        ))
-    }
-
-    # Create DESeq2 object
-    dds <- DESeq2::DESeqDataSetFromMatrix(countData = counts,
-        colData = colData,
-        design = ~condition)
-    dds$condition <- factor(dds$condition, levels = c(group1, group2))
-
-    # DESeq2 QC
-    rld <- DESeq2::rlog(dds, blind = TRUE)
-    local_figures_path <- here::here(path, 'figures')
-    dir.create(local_figures_path, showWarnings = FALSE, recursive = TRUE)
-
-    DESeq2::plotPCA(rld, ntop = 500, intgroup = 'condition')
-    ggsave(filename = paste0('Bulk_PCA_', cluster, '.pdf'), path = local_figures_path)
-
-    PCA_table <- DESeq2::plotPCA(rld, ntop = 500, intgroup = 'condition', returnData = TRUE)
-    write.csv(PCA_table, file = here::here(path, paste('PCA_bulk', cluster, group2, 'vs', group1, '.csv', sep = '_')))
-
-    # Run DESeq2
-    dds <- DESeq2::DESeq(dds)
-    DESeq2::resultsNames(dds)
-
-    # Generate results object
-    results <- DESeq2::results(dds) |> as.data.frame()
-
-    # Get Normalized Counts
-    normalized_counts <- DESeq2::counts(dds, normalized = TRUE)
-    normalized_counts <- normalized_counts |>
-        as.data.frame() |>
-        rownames_to_column('genes') |>
-        as_tibble() |>
-        rowwise() |>
-        mutate(
-            !!paste0('Avg_', group2) := mean(c_across(contains(group2))),
-            !!paste0('Avg_', group1) := mean(c_across(contains(group1)))
-        ) |>
-        ungroup()
-
-    # Add gene annotations
-    results <- results |>
-                    rownames_to_column('genes') |>
-                    left_join(y = unique(info$gene_annotations[, c('gene_name', 'description')]),
-                             by = c('genes' = 'gene_name')) |>
-                    left_join(y = normalized_counts, by = c('genes' = 'genes'))
-
-    # Filter results
-    results_filtered <- filter(
-        results,
-        .data$padj < p_value_threshold &
-            ((!!sym(paste0('Avg_', group2)) > expression_threshold_for_gene_list) |
-             (!!sym(paste0('Avg_', group1)) > expression_threshold_for_gene_list)) &
-            (.data$log2FoldChange >= FC_threshold | .data$log2FoldChange <= -1 * FC_threshold)
-    ) |>
-        arrange(.data$padj)
-
-    results_filtered_UP <- filter(results_filtered, .data$log2FoldChange >= FC_threshold)
-    results_filtered_DOWN <- filter(results_filtered, .data$log2FoldChange <= -1 * FC_threshold)
-
-    # Write results to CSV files
-    write.csv(results |> arrange(.data$padj),
-             file = here::here(gene_lists_path, paste('ALL_GENES_DEG_Analysis', cluster, 'bulk', group2, 'vs', group1, '.csv', sep = '_')))
-    write.csv(results_filtered_UP |> arrange(.data$padj, desc(.data$log2FoldChange)),
-             file = here::here(gene_lists_path, paste('DEG_UP_in', group2, cluster, 'bulk', group2, 'vs', group1, '.csv', sep = '_')))
-    write.csv(results_filtered_DOWN |> arrange(.data$padj, .data$log2FoldChange),
-             file = here::here(gene_lists_path, paste('DEG_DOWN_in', group2, cluster, 'bulk', group2, 'vs', group1, '.csv', sep = '_')))
-
-    # Return counts and results
-    list(
-        all_count = nrow(results_filtered),
-        UP_count = nrow(results_filtered_UP),
-        DOWN_count = nrow(results_filtered_DOWN),
-        results = results
-    )
+    counts <- .write_de_tables(results, gene_lists_path, cluster, test_label, group1, group2,
+                               FC_threshold, p_value_threshold, file_tag = file_tag,
+                               expression_columns = filter_columns,
+                               expression_threshold = expression_threshold_for_gene_list)
+
+    c(counts, list(results = results, dds = dds, contrast_labels = contrast_labels))
 }

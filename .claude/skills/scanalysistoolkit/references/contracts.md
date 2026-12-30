@@ -36,7 +36,9 @@ confusing downstream failure.
 | `annotate_seurat_with_LLM` | `cluster_col`, `label_col`, `assay` |
 | `overlap_circos_and_tables` | `grouping_variable`, `cell_types_column` |
 | `plot_pathways_heatmap`, `plot_pathways_heatmap2`, `plot_chromvar_heatmap`, `plot_dorcs_heatmap` | `grouping_var` |
-| `pseudobulk(_de)`, `DEG_FindMarkers_*(_de)`, `bulk_analysis(_de)` | `comparison`, `parameter_2` |
+| `pseudobulk(_de)` | `comparison`, `parameter_2`, `group_column` |
+| `DEG_FindMarkers(_de)` | `comparison` |
+| `bulk_analysis(_de)` | `group_column`, `parameter_2` — columns of `sample_info`, not of a Seurat object |
 | `run_differential_accessibility(_FindMarkers)` | `comparison` |
 | `compare_motive_activity_pairwise`, `compare_DORC_scores_pairwise` | `identities` |
 | `analyze_figr_results` | `cluster_ident` |
@@ -71,7 +73,7 @@ plus enrichment directories. `figures_path`, `tables_path`, `results_path`, `loc
 
 | argument | default | functions |
 |---|---|---|
-| `path` | `'./'` | `pseudobulk(_de)`, `DEG_FindMarkers_*(_de)`, `bulk_analysis(_de)`, `run_differential_accessibility(_FindMarkers)`, `GO_functional_analysis(_cluster_identification)`, `pathway_functional_analysis(_cluster_identification)` |
+| `path` | `'./'` | `pseudobulk(_de)`, `DEG_FindMarkers(_de)`, `bulk_analysis(_de)`, `run_differential_accessibility(_FindMarkers)`, `GO_functional_analysis(_cluster_identification)`, `pathway_functional_analysis(_cluster_identification)` |
 | `figures_path` | **required** | `extract_cell_counts`, `plot_clonal_repertoire`, `calculate_D50`, `create_V_J_chord_diagram`, `overlap_circos_and_tables`, `plot_deg_counts`, `compare_motive_activity_pairwise`, `compare_DORC_scores_pairwise` |
 | | `NULL` → all writes skipped | `perform_seurat_clustering`, `process_multimodal_seurat` |
 | | `'results/figures/'` | `top_peaks_per_cluster`; `top_genes_per_cluster` (**accepted but never used**) |
@@ -144,8 +146,8 @@ the cluster, so two contrasts sharing those collide.
 | `pathway_functional_analysis_cluster_identification` | `<path>/Cluster_identification_functional_analysis_Pathway_<object_annotations>` + `Cluster_<level>/` |
 | `GO_functional_analysis_cluster_identification` | `<path>/Cluster_identification_functional_analysis_GO_<object_annotations>` |
 
-**Reached indirectly** whenever `run_pathway_enrichment` is non-`NULL`: `pseudobulk`,
-`DEG_FindMarkers_SCT_assay`, `DEG_FindMarkers_RNA_assay`, `bulk_analysis`,
+**Reached indirectly** whenever `run_pathway_enrichment = TRUE`: `pseudobulk`, `DEG_FindMarkers`,
+`bulk_analysis`,
 `run_differential_accessibility`, `top_genes_per_cluster`, `top_peaks_per_cluster`.
 
 **Mitigation.** Only `pathway_functional_analysis()` accepts
@@ -193,7 +195,7 @@ nothing otherwise): `calculate_D50`'s `cell_grouping_var` and `replicate_var`;
 | requirement | functions |
 |---|---|
 | `RNA` assay with counts | `perform_seurat_clustering`, `process_multimodal_seurat`, `annotate_seurat_with_SingleR_Eduard`, `plot_pathways_heatmap(2)`, `run_cellchat_analysis`, `pathway_functional_analysis_cluster_identification`, all four `*_de` cores |
-| `SCT` assay | `DEG_FindMarkers_SCT_assay(_de)`; and `annotate_seurat_with_SingleR_Eduard`, which ends with an unconditional `DefaultAssay(seurat) <- 'SCT'` |
+| `SCT` assay | `DEG_FindMarkers(_de)` with `assay = 'SCT'` (the default); and `annotate_seurat_with_SingleR_Eduard`, which ends with an unconditional `DefaultAssay(seurat) <- 'SCT'` |
 | `ATAC` ChromatinAssay | `top_peaks_per_cluster`, `run_differential_accessibility*`, `process_multimodal_seurat`, `analyze_figr_results`, `CoveragePlot_custom` (`assay_atac` default) |
 | `peaks` ChromatinAssay | `SE_from_Signac` — **its `assayName` default is `"peaks"`, unlike everything else** |
 | `chromvar` assay | `plot_chromvar_heatmap`, `compare_motive_activity_pairwise`, `analyze_figr_results` |
@@ -245,8 +247,8 @@ point of use.
 and the whole DE path apart from the entries above.
 
 The enrichment wrappers are reached through `run_pathway_enrichment` in the DE wrappers and the
-marker functions. It defaults to `NULL`, so default pipelines never need the pathway packages;
-`'ClusterProfiler'` pulls in the clusterProfiler row above.
+marker functions. It defaults to `FALSE`, so default pipelines never need the pathway packages;
+`TRUE` pulls in the clusterProfiler row above.
 
 ### Anomalies worth knowing
 

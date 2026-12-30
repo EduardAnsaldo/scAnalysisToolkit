@@ -17,8 +17,8 @@
 #' @param tables_path Character; path to save output tables. Default 'results/tables/'
 #' @param figures_path Character; path to save figures. Default 'results/figures/'
 #' @param results_path Character; path for pathway enrichment results. Default 'results/'
-#' @param run_pathway_enrichment Character; `'ClusterProfiler'` to run enrichment, or NULL to
-#'   skip it. `'Metascape'` was removed in 0.14.0 and now errors. Default NULL
+#' @param run_pathway_enrichment Logical; run ClusterProfiler (MSigDB) enrichment on the markers.
+#'   Default FALSE
 #' @param peak_to_gene Data frame; optional peak-to-gene mapping from correlation
 #'   analysis (e.g., LinkPeaks). Must contain columns 'PeakRanges' (genomic coordinates)
 #'   and 'Gene' (gene symbol). If multiple genes map to the same peak, the one with
@@ -37,7 +37,7 @@
 #'   \item{da_results}{Data frame; all differential accessibility results}
 #'
 #' @export
-top_peaks_per_cluster <- function (seurat, n_genes_to_plot = 3, grouping_var = 'seurat_clusters_atac', object_annotations = '', tables_path = 'results/tables/', figures_path = 'results/figures/', results_path = 'results/', run_pathway_enrichment = NULL, peak_to_gene = NULL, closest_feature_fallback = FALSE, ...) {
+top_peaks_per_cluster <- function (seurat, n_genes_to_plot = 3, grouping_var = 'seurat_clusters_atac', object_annotations = '', tables_path = 'results/tables/', figures_path = 'results/figures/', results_path = 'results/', run_pathway_enrichment = FALSE, peak_to_gene = NULL, closest_feature_fallback = FALSE, ...) {
 
     rlang::check_installed("Signac", reason = "to use `top_peaks_per_cluster()`")
 
@@ -149,15 +149,10 @@ top_peaks_per_cluster <- function (seurat, n_genes_to_plot = 3, grouping_var = '
 
     ClusterProfiler_results <- NULL
         # Run pathway enrichment analysis
-    if (!is.null(run_pathway_enrichment)) {
-        check_enrichment_method(run_pathway_enrichment)
+    if (check_run_enrichment(run_pathway_enrichment)) {
         # Filter out peaks without correlated genes for enrichment
         da_peaks_for_enrichment <- da_peaks |> ungroup() |> filter(.data$has_correlated_gene)
-
-        if ('ClusterProfiler' %in% run_pathway_enrichment) {
-            ClusterProfiler_results <- pathway_functional_analysis_cluster_identification(seurat, da_peaks_for_enrichment, path=results_path, object_annotations = object_annotations, identities = grouping_var, top_gene_number = Inf, ...)
-        }
-
+        ClusterProfiler_results <- pathway_functional_analysis_cluster_identification(seurat, da_peaks_for_enrichment, path=results_path, object_annotations = object_annotations, identities = grouping_var, top_gene_number = Inf, ...)
     }
 
     # Remove internal tracking column before returning
@@ -352,13 +347,13 @@ run_differential_accessibility_FindMarkers <- function(seurat, comparison, group
 #' @param min_fraction Numeric; minimum fraction of cells with accessible peak. Default 0.05
 #' @param max_overlaps Integer; maximum label overlaps in plots. Default 15
 #' @param label_size Numeric; size of peak/gene labels in plots. Default 5
-#' @param pathways_of_interest Character vector; specific pathways to analyze. Default NULL
 #' @param label_threshold Numeric; accessibility threshold for labeling peaks. Default 100000
 #' @param gene_lists_to_plot Named list; custom gene lists to visualize. Default NULL
 #' @param colors Character vector of length 2; colors for DOWN and UP peaks.
 #'   Default c('green4', 'darkorchid4')
 #' @param minimum_cell_number Integer; minimum cells required per group. Default 30
-#' @param run_pathway_enrichment Character; method for pathway enrichment or NULL. Default NULL
+#' @param run_pathway_enrichment Logical; run ClusterProfiler (MSigDB) enrichment on the genes
+#'   linked to differentially accessible peaks. Default FALSE
 #' @param peak_to_gene Data frame; optional peak-to-gene mapping from correlation
 #'   analysis (e.g., LinkPeaks). Must contain columns 'PeakRanges' (genomic coordinates)
 #'   and 'Gene' (gene symbol). If multiple genes map to the same peak, the one with
@@ -381,10 +376,10 @@ run_differential_accessibility_FindMarkers <- function(seurat, comparison, group
 run_differential_accessibility <- function(seurat, comparison, group1, group2, is_integrated_subset = FALSE,
                                       cluster = 'all_clusters', path = './', FC_threshold = 0.3,
                                       p_value_threshold = 0.05, min_fraction = 0.05, max_overlaps = 15, label_size = 5,
-                                      pathways_of_interest = NULL, label_threshold = 100000,
+                                      label_threshold = 100000,
                                       gene_lists_to_plot = NULL,
                                       colors = c('green4', 'darkorchid4'),
-                                      minimum_cell_number = 30, run_pathway_enrichment = NULL,
+                                      minimum_cell_number = 30, run_pathway_enrichment = FALSE,
                                       peak_to_gene = NULL, closest_feature_fallback = FALSE, ...) {
 
     local_figures_path <- here::here(path, 'figures')
@@ -464,19 +459,18 @@ run_differential_accessibility <- function(seurat, comparison, group1, group2, i
     # Overrepresentation analysis — use only correlated-gene peaks for enrichment
     results_for_enrichment <- da_results$results |> filter(.data$has_correlated_gene)
 
-    run_DEG_functional_analysis(
-        results = results_for_enrichment,
-        method = run_pathway_enrichment,
-        grouping_var = cluster,
-        path = path,
-        FC_threshold = FC_threshold,
-        p_value_threshold = p_value_threshold,
-        group1 = group1,
-        group2 = group2,
-        pathways_of_interest = pathways_of_interest,
-        comparison = comparison,
-        ...
-    )
+    if (check_run_enrichment(run_pathway_enrichment)) {
+        pathway_functional_analysis(
+            results = results_for_enrichment,
+            grouping_var = cluster,
+            path = path,
+            FC_threshold = FC_threshold,
+            p_value_threshold = p_value_threshold,
+            group1 = group1,
+            group2 = group2,
+            ...
+        )
+    }
 
     # Remove internal tracking column before returning
     da_results$results <- da_results$results |> select(-any_of("has_correlated_gene"))

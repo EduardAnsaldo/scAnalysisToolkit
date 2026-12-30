@@ -20,14 +20,17 @@ pseudobulk(
   shrink_type = NULL,
   FC_threshold = 0.3,
   p_value_threshold = 0.05,
-  max_overlaps = 15,
   expression_threshold_for_gene_list = 20,
   minimum_cell_number = 10,
-  run_pathway_enrichment = NULL,
-  collapse_redundancy = FALSE,
-  topics = NULL,
   genes_to_exclude = c(),
   exclude_vdj = FALSE,
+  genes_to_plot = NULL,
+  gene_lists_to_plot = NULL,
+  run_pathway_enrichment = FALSE,
+  collapse_redundancy = FALSE,
+  topics = NULL,
+  run_GSEA = FALSE,
+  group_column = NULL,
   species = getOption("scAnalysisToolkit.species", "mouse"),
   ...
 )
@@ -66,18 +69,29 @@ Requires the corresponding package to be installed.}
 
 \item{p_value_threshold}{Numeric; adjusted p-value threshold. Default 0.05}
 
-\item{max_overlaps}{Integer; maximum label overlaps in plots. Default 15}
-
 \item{expression_threshold_for_gene_list}{Numeric; minimum average normalized counts
 for filtering gene lists. Default 20}
 
 \item{minimum_cell_number}{Integer; minimum cells required per group. Default 10}
 
-\item{run_pathway_enrichment}{Character; \code{'ClusterProfiler'} to run pathway enrichment, or NULL
-to skip it. Default NULL}
+\item{genes_to_exclude}{Character vector of regular expressions; genes matching any
+pattern are excluded from analysis. Plain gene names work as literal patterns.
+Default c()}
 
-\item{collapse_redundancy}{Logical; when pathway enrichment runs with 'ClusterProfiler',
-additionally collapse the enriched terms into non-redundant gene-overlap clusters with
+\item{exclude_vdj}{Logical; if TRUE, also exclude VDJ (immunoglobulin and T-cell
+receptor) genes. Default FALSE}
+
+\item{genes_to_plot}{Character vector; genes to highlight on the scatter and volcano plots.
+Default NULL}
+
+\item{gene_lists_to_plot}{Named list of gene vectors; for each, an extra scatter and volcano
+plot highlighting those genes (see \code{\link[=plot_gene_lists]{plot_gene_lists()}}). Default NULL}
+
+\item{run_pathway_enrichment}{Logical; run ClusterProfiler (MSigDB) over-representation on
+the up- and down-regulated genes via \code{\link[=pathway_functional_analysis]{pathway_functional_analysis()}}. Default FALSE}
+
+\item{collapse_redundancy}{Logical; when pathway enrichment runs, additionally collapse the
+enriched terms into non-redundant gene-overlap clusters with
 \code{\link[=collapse_pathway_redundancy]{collapse_pathway_redundancy()}} and write the cluster bar plot, the term-overlap network
 and both cluster tables into each enrichment output directory. Nothing is printed when this
 is TRUE -- not even the over-representation bar plots -- so every figure comes back in the
@@ -93,33 +107,46 @@ list form to OR several regexes into one topic and name its output files, e.g.
 \code{list(cytokines = c('interleukin', 'chemokine'))}. A topic matching no term in a
 given direction writes no file. Default NULL}
 
-\item{genes_to_exclude}{Character vector of regular expressions; genes matching any
-pattern are excluded from analysis. Plain gene names work as literal patterns.
-Default c()}
+\item{run_GSEA}{Logical; when pathway enrichment runs, also run MSigDB GSEA in both
+directions. Default FALSE}
 
-\item{exclude_vdj}{Logical; if TRUE, also exclude VDJ (immunoglobulin and T-cell
-receptor) genes. Default FALSE}
+\item{group_column}{Character or NULL; a metadata column whose values are exactly \code{group1} /
+\code{group2}. When set, cells are selected and each sample is assigned to a group from this column,
+so sample names need not contain the group labels. NULL (default) matches the group labels inside
+the \code{comparison} values.}
 
 \item{species}{\code{"mouse"} or \code{"human"}; selects the gene-description table, the sex-chromosome
 genes and the enrichment databases. Default \code{getOption("scAnalysisToolkit.species", "mouse")}}
 
-\item{...}{Additional arguments passed to visualization and enrichment functions. Note that the
-plot label arguments (\code{plot_subtitle}, \code{x_axis_label}, \code{up_label},
-\code{down_label}, \code{x_column}, \code{y_column}, \code{x_group_label},
-\code{y_group_label}, \code{scatter_applicable}, \code{file_suffix}) are set from the contrast
-and must not be passed here.}
+\item{...}{Plot and enrichment settings, each routed to the functions that accept it; a name
+none of them accepts is an error. Plot settings go to \code{\link[=scatterplot]{scatterplot()}} and \code{\link[=volcano_plot]{volcano_plot()}}
+(e.g. \code{max_overlaps}, \code{label_size}, \code{label_threshold},
+\code{distance_from_diagonal_threshold}, \code{my_colors}, \code{pt_size}, \code{pval_cap},
+\code{y_axis_max}); enrichment settings go to \code{\link[=pathway_overrepresentation_analysis]{pathway_overrepresentation_analysis()}} and
+\code{\link[=pathway_GSEA_analysis]{pathway_GSEA_analysis()}} (e.g. \code{nterms_to_plot}, \code{minGSSize}, \code{maxGSSize},
+\code{redundancy_min_sim}). Plot defaults here: \code{max_overlaps = 15},
+\code{label_size = 5}, \code{label_threshold = 10000},
+\code{distance_from_diagonal_threshold = 0.5}. Arguments the function sets itself (the
+plot labels, \code{results}, \code{test_type}, ...) cannot be passed; here (and in
+\code{\link[=bulk_analysis]{bulk_analysis()}}) that includes \code{file_suffix}, which the contrast sets. In
+\code{\link[=DEG_FindMarkers]{DEG_FindMarkers()}} \code{file_suffix} may be passed, and is appended to the figure names and the enrichment
+directories so several comparisons can share one \code{path}.}
 }
 \value{
-List with elements:
+List with elements (the same for every DE wrapper; on failure \code{results} and the
+plot and enrichment elements are NULL and the counts hold the reason):
 \item{all_count}{Integer; number of significant DEGs}
 \item{UP_count}{Integer; number of upregulated genes}
 \item{DOWN_count}{Integer; number of downregulated genes}
 \item{results}{Data frame; complete DE results}
-\item{dds}{The fitted DESeqDataSet}
-\item{contrast_labels}{List; the plot labels describing the comparison the contrast encodes}
-\item{scatterplot}{ggplot; scatterplot object}
-\item{volcanoplot}{ggplot; volcano plot object}
-\item{enrichment}{Enrichment analysis output, or NULL. For ClusterProfiler: a list of
+\item{dds}{The fitted DESeqDataSet (pseudobulk only)}
+\item{contrast_labels}{List; the plot labels describing the comparison the contrast encodes
+(pseudobulk only)}
+\item{scatterplot}{ggplot; scatterplot object, or NULL if it failed}
+\item{volcanoplot}{ggplot; volcano plot object, or NULL if it failed}
+\item{gene_list_plots}{Named list of \code{scatterplot}/\code{volcanoplot} pairs, one per
+element of \code{gene_lists_to_plot}, or NULL}
+\item{enrichment}{NULL unless \code{run_pathway_enrichment = TRUE}; then a list of
 plot_up, plot_down (ggplots), results_up, results_down (clusterProfiler
 \code{enrichResult} objects, NULL when nothing was enriched), redundancy_up,
 redundancy_down (\code{pathway_clusters} objects) and redundancy_plots_up,

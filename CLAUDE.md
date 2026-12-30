@@ -10,12 +10,12 @@ covers the conventions that are not obvious from reading the code.
 
 ## Layout
 
-One file per domain under `R/`, 73 exported functions and one S3 method:
+One file per domain under `R/`, 69 exported functions and one S3 method:
 
 | area | files |
 |---|---|
 | Differential expression | `de_core.r` (stats), `de_wrappers.r` (pipelines), `de_visualization.r` (volcano/scatter/DEG-count plots) |
-| Pathway enrichment | `pathway_dispatchers.r` (method dispatch), `ClusterProfiler_MSigDB_functions.r`, `ClusterProfiler_GO_functions.r`, `pathway_redundancy.r` (collapses enriched terms into gene-overlap clusters) |
+| Pathway enrichment | `ClusterProfiler_MSigDB_functions.r`, `ClusterProfiler_GO_functions.r`, `pathway_redundancy.r` (collapses enriched terms into gene-overlap clusters) |
 | Clustering & annotation | `seurat_clustering.r`, `cluster_annotation.r`, `llm_annotation.r` |
 | ATAC / regulatory | `differential_accessibility.r`, `motif_enrichment.r`, `GRN_analysis_FigR.r` |
 | Other analyses | `cellchat_analysis.r`, `repertoire_analysis.r`, `pseudotime.R` |
@@ -35,7 +35,7 @@ docs while being unreachable as `scAnalysisToolkit::name()`:
 If you add a helper, `@noRd` it or `@export` it; do not leave a second one in this state.
 
 **There is an agent skill at `.claude/skills/scanalysistoolkit/`**, symlinked into
-`~/.claude/skills/`. It documents the calling contract for all 73 exports and is the single source of
+`~/.claude/skills/`. It documents the calling contract for all 69 exports and is the single source of
 truth for the package's API — the `scrnaseq-seurat-analysis` skill defers to it. Keep it current when
 exported signatures change; see the release checklist.
 

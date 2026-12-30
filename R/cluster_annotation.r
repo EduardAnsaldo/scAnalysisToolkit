@@ -173,8 +173,8 @@ annotate_seurat_with_SingleR_Eduard <- function(
 #' @param tables_path Character; path to save output tables. Default 'results/tables/'
 #' @param figures_path Character; path to save figures. Default 'results/figures/'
 #' @param results_path Character; path for pathway enrichment results. Default 'results/'
-#' @param run_pathway_enrichment Character; `'ClusterProfiler'` to run enrichment, or NULL to
-#'   skip it. `'Metascape'` was removed in 0.14.0 and now errors. Default NULL
+#' @param run_pathway_enrichment Logical; run ClusterProfiler (MSigDB) enrichment on the markers.
+#'   Default FALSE
 #' @param n_genes_for_enrichment Integer; number of top marker genes per cluster to use
 #'   for pathway enrichment analysis. Default 100
 #' @param filter_ig Logical; whether to filter out immunoglobulin genes (Igh, Igl, Igk)
@@ -195,7 +195,7 @@ annotate_seurat_with_SingleR_Eduard <- function(
 #'   \item{top100}{Data frame; top 100 markers per cluster}
 #'
 #' @export
-top_genes_per_cluster <- function (seurat, n_genes_to_plot = 3, grouping_var = 'seurat_clusters', object_annotations = '', tables_path = 'results/tables/', figures_path = 'results/figures/', results_path = 'results/', run_pathway_enrichment = NULL, n_genes_for_enrichment = 100, filter_ig = FALSE, filter_tcr = FALSE, flip_axes = TRUE, dot_scale = 8, species = getOption("scAnalysisToolkit.species", "mouse"), ...) {
+top_genes_per_cluster <- function (seurat, n_genes_to_plot = 3, grouping_var = 'seurat_clusters', object_annotations = '', tables_path = 'results/tables/', figures_path = 'results/figures/', results_path = 'results/', run_pathway_enrichment = FALSE, n_genes_for_enrichment = 100, filter_ig = FALSE, filter_tcr = FALSE, flip_axes = TRUE, dot_scale = 8, species = getOption("scAnalysisToolkit.species", "mouse"), ...) {
     info <- species_info(species)
 
     sequential_palette_dotplot <- grDevices::hcl.colors(n = 20,'YlGn',rev = T)
@@ -318,12 +318,8 @@ top_genes_per_cluster <- function (seurat, n_genes_to_plot = 3, grouping_var = '
 
     ClusterProfiler_results <- NULL
         # Run pathway enrichment analysis
-    if (!is.null(run_pathway_enrichment)) {
-        check_enrichment_method(run_pathway_enrichment)
-        if ('ClusterProfiler' %in% run_pathway_enrichment) {
-            ClusterProfiler_results <- pathway_functional_analysis_cluster_identification(seurat, seurat.markers, path=results_path, object_annotations = object_annotations, top_gene_number = n_genes_for_enrichment, species = species, ...)
-        }
-
+    if (check_run_enrichment(run_pathway_enrichment)) {
+        ClusterProfiler_results <- pathway_functional_analysis_cluster_identification(seurat, seurat.markers, path=results_path, object_annotations = object_annotations, top_gene_number = n_genes_for_enrichment, species = species, ...)
     }
 
     return(list(plot = plot1, ClusterProfiler_results = ClusterProfiler_results, topn = topn, top100 = top100, seurat.markers = seurat.markers) )

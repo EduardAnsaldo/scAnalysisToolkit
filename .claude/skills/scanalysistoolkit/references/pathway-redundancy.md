@@ -26,7 +26,7 @@ to a DE wrapper and take the results off `$enrichment`:
 ```r
 de <- pseudobulk(seurat, comparison = 'Samples', group1 = 'WT', group2 = 'KO',
                  cluster = 'Tcells', path = out,
-                 run_pathway_enrichment = 'ClusterProfiler',
+                 run_pathway_enrichment = TRUE,
                  collapse_redundancy = TRUE, topics = c('lipid', 'immune'))
 ```
 
@@ -169,7 +169,7 @@ print-as-side-effect behaviour and a mental model built on the other wrappers wi
 ```r
 de <- pseudobulk(seurat_subset, comparison = 'Samples', group1 = 'WT', group2 = 'KO',
                  cluster = 'Tcells', path = here('results/DEG_KO_vs_WT'),
-                 run_pathway_enrichment = 'ClusterProfiler',
+                 run_pathway_enrichment = TRUE,
                  collapse_redundancy = TRUE, topics = 'lipid')
 
 # nothing has been printed at this point beyond the scatter and volcano

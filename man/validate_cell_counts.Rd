@@ -4,7 +4,14 @@
 \alias{validate_cell_counts}
 \title{Validate Cell Counts for Differential Expression}
 \usage{
-validate_cell_counts(seurat, comparison, group1, group2, minimum_cell_number)
+validate_cell_counts(
+  seurat,
+  comparison,
+  group1,
+  group2,
+  minimum_cell_number,
+  exact = FALSE
+)
 }
 \arguments{
 \item{seurat}{Seurat object}
@@ -16,6 +23,8 @@ validate_cell_counts(seurat, comparison, group1, group2, minimum_cell_number)
 \item{group2}{Character; pattern to match for group 2}
 
 \item{minimum_cell_number}{Integer; minimum cells required per group}
+
+\item{exact}{Logical; match \code{group1} / \code{group2} exactly instead of as patterns. Default FALSE}
 }
 \value{
 List with elements:

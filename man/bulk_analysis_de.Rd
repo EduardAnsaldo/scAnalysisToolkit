@@ -6,33 +6,65 @@
 \usage{
 bulk_analysis_de(
   counts_table,
-  comparison = "Groups",
   group1,
   group2,
   cluster = "",
   path = "./",
+  sample_info = NULL,
+  group_column = NULL,
+  shrink_LFC = FALSE,
+  design_formula = NULL,
+  parameter_2 = NULL,
+  group1_parameter_2 = NULL,
+  group2_parameter_2 = NULL,
+  contrast = NULL,
+  shrink_type = NULL,
   FC_threshold = 0.3,
   p_value_threshold = 0.05,
   expression_threshold_for_gene_list = 20,
   genes_to_exclude = c(),
   exclude_vdj = FALSE,
-  species = getOption("scAnalysisToolkit.species", "mouse"),
-  ...
+  species = getOption("scAnalysisToolkit.species", "mouse")
 )
 }
 \arguments{
 \item{counts_table}{Data frame; count matrix with genes as rows and samples as columns,
 must include a 'genes' column}
 
-\item{comparison}{Character; column name in metadata for comparison groups. Default 'Groups'}
+\item{group1}{Character; first group (control). Matched inside the sample names, or equal to a
+value of \code{group_column} when that is set}
 
-\item{group1}{Character; pattern to match for first group (control)}
-
-\item{group2}{Character; pattern to match for second group (treatment)}
+\item{group2}{Character; second group (treatment), matched like \code{group1}}
 
 \item{cluster}{Character; identifier for the dataset. Default ''}
 
 \item{path}{Character; output directory path. Default './'}
+
+\item{sample_info}{Data frame or NULL; one row per sample, with a \code{samples} column matching the
+column names of \code{counts_table} and any covariates (group, sex, batch, ...). Its columns can be
+used by \code{group_column}, \code{parameter_2}, \code{design_formula} and \code{contrast}. Default NULL}
+
+\item{group_column}{Character or NULL; a \code{sample_info} column whose values are exactly \code{group1} /
+\code{group2}. Samples in neither group are dropped. NULL (default) matches the group labels inside
+the sample names.}
+
+\item{shrink_LFC}{Logical; if TRUE, performs log fold change shrinkage for more accurate estimates, especially for low count genes. Default FALSE}
+
+\item{design_formula}{Formula; custom design formula. Variables other than \code{condition} must be
+columns of \code{sample_info}. Default NULL (uses ~condition)}
+
+\item{parameter_2}{Character; name of a second factor, a column of \code{sample_info}. Default NULL}
+
+\item{group1_parameter_2}{Character; value of the second parameter for the first group. Default NULL}
+
+\item{group2_parameter_2}{Character; value of the second parameter for the second group. Default NULL}
+
+\item{contrast}{Character vector or list; specifies the contrast for DESeq2 results. Default NULL (uses the default contrast based on the default ~condition design) See DESeq2 documentation and ?DESeq2::results for details on specifying contrasts.}
+
+\item{shrink_type}{Character; shrinkage estimator passed to \code{DESeq2::lfcShrink}, one of
+'apeglm', 'ashr' or 'normal'. Default NULL, which selects 'apeglm' when no \code{contrast} is
+given and 'ashr' when one is, because \code{lfcShrink} rejects a contrast with 'apeglm'.
+Requires the corresponding package to be installed.}
 
 \item{FC_threshold}{Numeric; log2 fold change threshold for filtering. Default 0.3}
 
@@ -50,8 +82,6 @@ receptor) genes. Default FALSE}
 
 \item{species}{\code{"mouse"} or \code{"human"}; selects the gene-description table and the sex-chromosome
 genes. Default \code{getOption("scAnalysisToolkit.species", "mouse")}}
-
-\item{...}{Additional arguments (unused)}
 }
 \value{
 List with elements:
@@ -59,9 +89,11 @@ List with elements:
 \item{UP_count}{Integer; number of upregulated genes}
 \item{DOWN_count}{Integer; number of downregulated genes}
 \item{results}{Data frame; complete DE results with gene annotations and counts}
+\item{dds}{The fitted DESeqDataSet}
+\item{contrast_labels}{List; the plot labels describing the comparison the contrast encodes}
 }
 \description{
-Performs differential expression analysis using DESeq2 on bulk RNA-seq count data.
-Uses DESeq2's negative binomial model for statistical testing and includes PCA
-visualization for quality control. Requires at least 2 biological replicates per group.
+Performs differential expression analysis using DESeq2 on bulk RNA-seq count data, with the
+same engine, designs, contrasts and shrinkage as \code{\link[=pseudobulk_de]{pseudobulk_de()}}. Includes PCA visualization
+for quality control. Requires at least 2 biological replicates per group.
 }

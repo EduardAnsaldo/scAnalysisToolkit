@@ -24,8 +24,8 @@ pseudobulk_de(
   minimum_cell_number = 10,
   genes_to_exclude = c(),
   exclude_vdj = FALSE,
-  species = getOption("scAnalysisToolkit.species", "mouse"),
-  ...
+  group_column = NULL,
+  species = getOption("scAnalysisToolkit.species", "mouse")
 )
 }
 \arguments{
@@ -74,10 +74,13 @@ Default c()}
 \item{exclude_vdj}{Logical; if TRUE, also exclude VDJ (immunoglobulin and T-cell
 receptor) genes. Default FALSE}
 
+\item{group_column}{Character or NULL; a metadata column whose values are exactly \code{group1} /
+\code{group2}. When set, cells are selected and each sample is assigned to a group from this column,
+so sample names need not contain the group labels. NULL (default) matches the group labels inside
+the \code{comparison} values.}
+
 \item{species}{\code{"mouse"} or \code{"human"}; selects the gene-description table and the sex-chromosome
 genes. Default \code{getOption("scAnalysisToolkit.species", "mouse")}}
-
-\item{...}{Additional arguments (unused)}
 }
 \value{
 List with elements:

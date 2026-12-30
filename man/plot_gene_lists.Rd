@@ -48,12 +48,12 @@ plot_gene_lists(
 
 \item{distance_from_diagonal_threshold}{Numeric; distance threshold. Default 0.7}
 
-\item{...}{Additional arguments passed to plot functions}
+\item{...}{Additional arguments passed to \code{\link[=scatterplot]{scatterplot()}} and \code{\link[=volcano_plot]{volcano_plot()}}}
 }
 \value{
-NULL (invisibly); creates plot files
+A named list, one element per gene list, each a list of \code{scatterplot} and
+\code{volcanoplot}; NULL (invisibly) when \code{gene_lists_to_plot} is NULL
 }
 \description{
-Iterates through named lists of genes and generates corresponding
-scatterplots and volcano plots for each gene list.
+For each named gene list, draws a scatterplot and a volcano plot that highlight those genes.
 }

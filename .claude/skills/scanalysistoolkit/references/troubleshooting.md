@@ -57,9 +57,15 @@ There is no `match.arg()`.
 → `group` is required but sits *after* `ontology`, so a positional third argument binds to `ontology`.
 → Name it: `GO_GSEA_analysis(results, local_path, group = 'KO')`.
 
-**`run_pathway_enrichment = TRUE` (or `'Metascape'`) errors.**
-→ It is a string, not a logical, and `'ClusterProfiler'` is the only backend since 0.14.0.
-→ Use `NULL` or `'ClusterProfiler'`.
+**`run_pathway_enrichment = 'ClusterProfiler'` (or `'Metascape'`) errors.**
+→ Since 0.14.0 it is a logical: ClusterProfiler is the only backend.
+→ Use `TRUE` or `FALSE`.
+
+**A DE wrapper errors with `Unknown argument(s): …` or `cannot be passed`.**
+→ Since 0.14.0 `...` is routed to the plot and enrichment functions, and a name none of them
+accepts (often a typo, or a core-only argument such as `min_fraction` sent to `pseudobulk()`) is an
+error. Reserved names (`results`, the plot labels, …) are set by the wrapper.
+→ Fix the name, or pass it to the function that takes it.
 
 ---
 
@@ -68,9 +74,8 @@ There is no `match.arg()`.
 **`$UP_count` holds a message string instead of a number, and `$results` is missing.**
 → An early return. `'Not enough cells'` (fewer than `minimum_cell_number` in a group) or
 `'Not enough biological replicates per group'` (fewer than 2 pseudobulk samples per group).
-→ Check the returned list's length before indexing — on failure the DE wrappers return a **3-element**
-list, or in `DEG_FindMarkers_RNA_assay`'s case a named **character vector**. For the replicate case,
-switch to `DEG_FindMarkers_SCT_assay()`.
+→ Test `is.null(res$results)` — on failure the DE wrappers return the usual list with `results`,
+the plots and `enrichment` set to `NULL`. For the replicate case, switch to `DEG_FindMarkers()`.
 
 **Every sample is assigned to the same group in `pseudobulk()`.**
 → `condition` is derived by substring-matching `group1` then `group2` against the aggregated sample

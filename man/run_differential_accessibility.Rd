@@ -17,12 +17,11 @@ run_differential_accessibility(
   min_fraction = 0.05,
   max_overlaps = 15,
   label_size = 5,
-  pathways_of_interest = NULL,
   label_threshold = 1e+05,
   gene_lists_to_plot = NULL,
   colors = c("green4", "darkorchid4"),
   minimum_cell_number = 30,
-  run_pathway_enrichment = NULL,
+  run_pathway_enrichment = FALSE,
   peak_to_gene = NULL,
   closest_feature_fallback = FALSE,
   ...
@@ -54,8 +53,6 @@ Default FALSE}
 
 \item{label_size}{Numeric; size of peak/gene labels in plots. Default 5}
 
-\item{pathways_of_interest}{Character vector; specific pathways to analyze. Default NULL}
-
 \item{label_threshold}{Numeric; accessibility threshold for labeling peaks. Default 100000}
 
 \item{gene_lists_to_plot}{Named list; custom gene lists to visualize. Default NULL}
@@ -65,7 +62,8 @@ Default c('green4', 'darkorchid4')}
 
 \item{minimum_cell_number}{Integer; minimum cells required per group. Default 30}
 
-\item{run_pathway_enrichment}{Character; method for pathway enrichment or NULL. Default NULL}
+\item{run_pathway_enrichment}{Logical; run ClusterProfiler (MSigDB) enrichment on the genes
+linked to differentially accessible peaks. Default FALSE}
 
 \item{peak_to_gene}{Data frame; optional peak-to-gene mapping from correlation
 analysis (e.g., LinkPeaks). Must contain columns 'PeakRanges' (genomic coordinates)

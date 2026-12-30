@@ -12,7 +12,7 @@ top_peaks_per_cluster(
   tables_path = "results/tables/",
   figures_path = "results/figures/",
   results_path = "results/",
-  run_pathway_enrichment = NULL,
+  run_pathway_enrichment = FALSE,
   peak_to_gene = NULL,
   closest_feature_fallback = FALSE,
   ...
@@ -35,8 +35,8 @@ Default 'seurat_clusters_atac'}
 
 \item{results_path}{Character; path for pathway enrichment results. Default 'results/'}
 
-\item{run_pathway_enrichment}{Character; \code{'ClusterProfiler'} to run enrichment, or NULL to
-skip it. \code{'Metascape'} was removed in 0.14.0 and now errors. Default NULL}
+\item{run_pathway_enrichment}{Logical; run ClusterProfiler (MSigDB) enrichment on the markers.
+Default FALSE}
 
 \item{peak_to_gene}{Data frame; optional peak-to-gene mapping from correlation
 analysis (e.g., LinkPeaks). Must contain columns 'PeakRanges' (genomic coordinates)

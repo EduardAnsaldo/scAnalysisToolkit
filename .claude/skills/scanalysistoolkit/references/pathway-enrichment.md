@@ -9,37 +9,27 @@ All arguments are **quoted strings**; nothing here uses `rlang` embrace.
 
 ## Two backends
 
-| | engine | gene sets | reachable from a dispatcher |
+| | engine | gene sets | run by the DE wrappers' `run_pathway_enrichment = TRUE` |
 |---|---|---|---|
-| `pathway_*` | `clusterProfiler::enricher` / `GSEA` | MSigDB for `species` — mouse: MH, M2:CP:BIOCARTA, M2:CP:REACTOME, M2:CP:WIKIPATHWAYS, M5:GO:BP; human: H, C2:CP:BIOCARTA, C2:CP:REACTOME, C2:CP:WIKIPATHWAYS, C5:GO:BP | yes — `method = 'ClusterProfiler'` |
+| `pathway_*` | `clusterProfiler::enricher` / `GSEA` | MSigDB for `species` — mouse: MH, M2:CP:BIOCARTA, M2:CP:REACTOME, M2:CP:WIKIPATHWAYS, M5:GO:BP; human: H, C2:CP:BIOCARTA, C2:CP:REACTOME, C2:CP:WIKIPATHWAYS, C5:GO:BP | yes |
 | `GO_*` | `clusterProfiler::enrichGO` / `gseGO` | `org.Mm.eg.db` / `org.Hs.eg.db` by `species`, `keyType = 'SYMBOL'` | **no** |
 
 Two differences that bite:
 
 - **`pathway_*` converts symbols to Entrez internally** (`bitr()`), then back with `setReadable()`.
   **`GO_*` takes gene symbols directly** — do not pre-convert for it.
-- **`GO_*` is unreachable from `run_DEG_functional_analysis()` / `run_overrepresentation_analysis()`.**
-  `method = 'ClusterProfiler'` routes to the *MSigDB* family. To use GO, call it directly.
+- **`GO_*` is never run by the DE or marker wrappers** — `run_pathway_enrichment = TRUE` runs the
+  *MSigDB* family. To use GO, call it directly.
 
 ---
 
-## Dispatchers
+## No dispatchers (≥ 0.14.0)
 
-```r
-run_DEG_functional_analysis(results, method = NULL, ...)
-run_overrepresentation_analysis(genes, method = NULL, ...)
-```
-
-`method = NULL` (the default everywhere) returns `invisible(NULL)` immediately — no enrichment. The only
-valid value is `'ClusterProfiler'`, spelled out in full (no partial matching). `'Metascape'` was removed
-in 0.14.0 and stops with an error saying so; `TRUE` or any other value errors too.
-
-The dispatcher returns the backend's own value unwrapped.
-
-- `run_DEG_functional_analysis` → `pathway_functional_analysis()`.
-- `run_overrepresentation_analysis` → `pathway_overrepresentation_analysis()` (with `genes` binding
-  positionally to `significant_genes`, so you must supply `all_genes` and `local_path` through `...`).
-  It does not print.
+`run_DEG_functional_analysis()` and `run_overrepresentation_analysis()` were removed in 0.14.0. Call
+`pathway_functional_analysis()` (both directions of a DE table) or
+`pathway_overrepresentation_analysis()` (one gene list) directly. The DE and marker wrappers switch
+enrichment on with the logical `run_pathway_enrichment = TRUE`; a string (`'ClusterProfiler'`,
+`'Metascape'`) stops with a migration error.
 
 ---
 

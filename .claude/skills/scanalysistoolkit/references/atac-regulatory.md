@@ -17,10 +17,10 @@ their output directory. All of them need `Signac`, and several need `FigR`, `JAS
 run_differential_accessibility(seurat, comparison, group1, group2,
     is_integrated_subset = FALSE, cluster = 'all_clusters', path = './',
     FC_threshold = 0.3, p_value_threshold = 0.05, min_fraction = 0.05,
-    max_overlaps = 15, label_size = 5, pathways_of_interest = NULL,
+    max_overlaps = 15, label_size = 5,
     label_threshold = 100000, gene_lists_to_plot = NULL,
     colors = c('green4', 'darkorchid4'), minimum_cell_number = 30,
-    run_pathway_enrichment = NULL, peak_to_gene = NULL,
+    run_pathway_enrichment = FALSE, peak_to_gene = NULL,
     closest_feature_fallback = FALSE, ...)
 ```
 
@@ -70,7 +70,7 @@ Writes into `<path>/gene_lists/`: `ALL_PEAKS_DA_Analysis_…`, `PEAKS_UP_in_<gro
 top_peaks_per_cluster(seurat, n_genes_to_plot = 3, grouping_var = 'seurat_clusters_atac',
     object_annotations = '', tables_path = 'results/tables/',
     figures_path = 'results/figures/', results_path = 'results/',
-    run_pathway_enrichment = NULL, peak_to_gene = NULL,
+    run_pathway_enrichment = FALSE, peak_to_gene = NULL,
     closest_feature_fallback = FALSE, ...)
 ```
 

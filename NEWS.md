@@ -2,9 +2,51 @@
 
 * cNMF and Metascape support are removed: `run_cnmf_results()`, `Metascape_overrepresentation_analysis()`,
   `Metascape_functional_analysis()` and `Metascape_functional_analysis_cluster_identification()` are
-  gone. Passing `'Metascape'` to `run_pathway_enrichment` or a dispatcher's `method` now stops with an
-  error; use `'ClusterProfiler'`. `top_genes_per_cluster()` and `top_peaks_per_cluster()` no longer
-  return a `metascape_results` element, and `readxl` is no longer a suggested package.
+  gone. `top_genes_per_cluster()` and `top_peaks_per_cluster()` no longer return a `metascape_results`
+  element, and `readxl` is no longer a suggested package.
+
+* `run_pathway_enrichment` is now `TRUE`/`FALSE` (default `FALSE`) in `pseudobulk()`,
+  `DEG_FindMarkers()`, `bulk_analysis()`, `top_genes_per_cluster()`, `top_peaks_per_cluster()` and
+  `run_differential_accessibility()`. Strings such as `'ClusterProfiler'` or `'Metascape'` stop with
+  an error: use `TRUE`.
+
+* `DEG_FindMarkers_SCT_assay()` and `DEG_FindMarkers_RNA_assay()` are replaced by
+  `DEG_FindMarkers(assay = 'SCT')` / `DEG_FindMarkers(assay = 'RNA')`, and their cores by
+  `DEG_FindMarkers_de()`. The Wilcoxon wrappers' unused `expression_threshold_for_gene_list` is gone.
+
+* `run_DEG_functional_analysis()` and `run_overrepresentation_analysis()` are removed; call
+  `pathway_functional_analysis()` or `pathway_overrepresentation_analysis()` directly.
+
+* The DE wrappers return the same list: `all_count`, `UP_count`, `DOWN_count`, `results`,
+  `scatterplot`, `volcanoplot`, `gene_list_plots` and `enrichment` (plus `dds` and `contrast_labels`
+  from `pseudobulk()`), on failure too. `DEG_FindMarkers(assay = 'RNA')` and `bulk_analysis()` now
+  return their scatter and volcano plots, a failed plot gives a warning and `NULL` instead of an
+  error, and `plot_gene_lists()` returns its plots instead of printing the gene names.
+
+* `max_overlaps`, `label_size`, `label_threshold` and `distance_from_diagonal_threshold` move from
+  the DE wrappers' signatures into `...`, with the same defaults. `...` is now routed to the plot or
+  enrichment function that accepts each argument, and an argument none of them accepts (such as a
+  misspelled name) is an error instead of being silently ignored. `pathways_of_interest` (unused) is
+  removed, as is `bulk_analysis()`'s unused `minimum_cell_number`.
+
+* `pseudobulk()` gains `gene_lists_to_plot`; all DE wrappers gain `genes_to_plot` and `run_GSEA` as
+  explicit arguments.
+
+* `bulk_analysis()` and `bulk_analysis_de()` now share pseudobulk's DESeq2 engine: they gain
+  `design_formula`, `contrast`, `parameter_2` / `group1_parameter_2` / `group2_parameter_2`,
+  `shrink_LFC` and `shrink_type`, return `dds` and `contrast_labels`, and tag file names by contrast
+  (so `file_suffix` can no longer be passed). Per-sample covariates come from a new `sample_info`
+  table. Their unused `comparison` argument is removed. Bulk now uses pseudobulk's gene filter
+  (≥ 10 counts in at least as many samples as the smaller group has) and
+  `results(alpha = p_value_threshold)`, so bulk DEG counts can differ slightly from before.
+
+* `pseudobulk()` and `bulk_analysis()` gain `group_column`: name a metadata (or `sample_info`)
+  column whose values are exactly `group1` / `group2`, and samples are assigned from it instead of by
+  matching the group labels inside sample names. Sample names no longer need to contain the labels,
+  and labels like `CT` / `CTKO` no longer collide. `validate_cell_counts()` gains `exact`.
+
+* The `ALL_GENES_DEG_Analysis_..._Wilcox_...csv` written by `DEG_FindMarkers(assay = 'RNA')` now lists
+  every tested gene, like the SCT and DESeq2 versions, instead of only the significant ones.
 
 * The MSigDB enrichment dotplot is now saved as `<filename>_Pathway_enrichment_analysis.pdf`
   (previously `..._Pathway_enrichment_analysis_metascape.pdf`).

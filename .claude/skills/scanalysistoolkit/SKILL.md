@@ -5,7 +5,7 @@ description: >
   that calls it; when about to hand-roll Seurat, Signac, SingleR, DESeq2, clusterProfiler,
   scRepertoire or CellChat code for single-cell work, to check whether a wrapper already exists;
   or when a scAnalysisToolkit call errors, returns early, writes nothing, or prints nothing.
-  Covers all 73 exports — signatures, return shapes, required Seurat metadata columns,
+  Covers all 69 exports — signatures, return shapes, required Seurat metadata columns,
   bare-vs-quoted column arguments, the path/figures_path/tables_path disk-write contract,
   Suggests dependencies and version gating, across differential expression, pathway enrichment
   and redundancy collapse, clustering and annotation, TCR repertoire, ATAC differential
@@ -61,7 +61,7 @@ Reach for the wrapper before writing the underlying call yourself:
 | `SCTransform` → `RunPCA` → `RunUMAP` → `FindNeighbors` → `FindClusters` | `perform_seurat_clustering()` |
 | the same for RNA **+** ATAC with a WNN graph | `process_multimodal_seurat()` |
 | `AggregateExpression()` + `DESeq2::DESeq()` | `pseudobulk()` |
-| `FindMarkers()` between two conditions | `DEG_FindMarkers_SCT_assay()` (or `pseudobulk()`) |
+| `FindMarkers()` between two conditions | `DEG_FindMarkers()` (or `pseudobulk()`) |
 | `SingleR::SingleR()` + a labelled DimPlot | `annotate_seurat_with_SingleR_Eduard()` |
 | `EnhancedVolcano`, or a ggplot volcano by hand | `volcano_plot()` |
 | a log-log DE scatter by hand | `scatterplot()` |
@@ -132,7 +132,7 @@ clustering, SingleR and CellChat functions. **ATAC functions are mouse-only** (g
 
 ## Function index
 
-73 exports plus one S3 method. Column two is what you would reach for it *for*.
+69 exports plus one S3 method. Column two is what you would reach for it *for*.
 
 ### Clustering and annotation — `references/clustering-annotation.md`
 
@@ -150,9 +150,8 @@ clustering, SingleR and CellChat functions. **ATAC functions are mouse-only** (g
 | function | reach for it when |
 |---|---|
 | `pseudobulk()` | **default DE.** One profile per sample → DESeq2. Needs ≥2 replicates per group |
-| `DEG_FindMarkers_SCT_assay()` | per-cell Wilcoxon on the SCT assay — fallback when there are no replicates |
-| `DEG_FindMarkers_RNA_assay()` | the same on the RNA assay |
-| `bulk_analysis()` | true bulk RNA-seq from a counts table, not a Seurat object |
+| `DEG_FindMarkers()` | per-cell Wilcoxon on the SCT (default) or RNA assay — fallback when there are no replicates |
+| `bulk_analysis()` | true bulk RNA-seq from a counts table (+ optional `sample_info`); same designs and contrasts as `pseudobulk()` |
 | `volcano_plot()` | volcano from a DE results table; always prints and saves |
 | `scatterplot()` | log-log group-mean scatter; always prints and saves |
 | `plot_deg_counts()` | UP/DOWN bar plot across cell types |
@@ -175,8 +174,6 @@ in 0.14.0.)
 
 | also here | |
 |---|---|
-| `run_DEG_functional_analysis()` | dispatcher — `method = 'ClusterProfiler'` routes to the **MSigDB** column; `'Metascape'` now errors. The `GO_*` column is **not reachable** from it |
-| `run_overrepresentation_analysis()` | dispatcher for a bare gene list |
 | `plot_pathways_heatmap()`, `plot_pathways_heatmap2()` | z-scored expression heatmap of a pathway's genes (genes on x / samples on x) |
 | `set_enrichment_color_scale()`, `create_no_data_plot()` | the shared enrichment palette and the empty-result placeholder |
 
@@ -237,9 +234,9 @@ in 0.14.0.)
 
 ## Exported, but call the wrapper instead
 
-`pseudobulk_de()`, `DEG_FindMarkers_SCT_assay_de()`, `DEG_FindMarkers_RNA_assay_de()`,
-`bulk_analysis_de()` and `run_differential_accessibility_FindMarkers()` are the statistics cores
-behind their wrappers. They return counts and a results table but skip the plots, the CSVs and the
+`pseudobulk_de()`, `DEG_FindMarkers_de()`, `bulk_analysis_de()` and
+`run_differential_accessibility_FindMarkers()` are the statistics cores behind their wrappers. They
+return counts and a results table and write the gene-list CSVs, but skip the plots and the
 enrichment. Call them only when you want the numbers and nothing else.
 
 ## Documented but not exported
@@ -257,9 +254,6 @@ atac_se <- SE_from_Signac(seurat, assayName = "ATAC")
 #      -> FigR::smoothScoresNN() -> FigR::runFigRGRN()
 analyze_figr_results(figR.d, seurat, dorcMat.s, RNAmat.s, umap.d, top_dorcs_genes)
 ```
-
-`run_standard_enrichment()` is likewise unexported, and is dead code — it calls
-`pathways_of_interest_analysis()`, which does not exist anywhere in the package.
 
 ## Where to read next
 

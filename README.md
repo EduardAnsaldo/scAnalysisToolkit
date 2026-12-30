@@ -119,7 +119,7 @@ de_results <- pseudobulk(
   group1 = "WT",
   group2 = "KO",
   cluster = "Tcells",
-  run_pathway_enrichment = "ClusterProfiler",
+  run_pathway_enrichment = TRUE,
   collapse_redundancy = TRUE,
   topics = c("lipid", "immune")
 )

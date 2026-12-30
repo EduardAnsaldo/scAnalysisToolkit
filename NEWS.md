@@ -1,4 +1,4 @@
-# scAnalysisToolkit (development version)
+# scAnalysisToolkit 0.13.0
 
 * A smaller default install. Pathway enrichment, TCR repertoire plots and scATAC support now need
   extra packages, installed separately. The README lists each group's install command, and each

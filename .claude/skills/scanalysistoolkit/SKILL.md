@@ -5,7 +5,7 @@ description: >
   that calls it; when about to hand-roll Seurat, Signac, SingleR, DESeq2, clusterProfiler,
   scRepertoire or CellChat code for single-cell work, to check whether a wrapper already exists;
   or when a scAnalysisToolkit call errors, returns early, writes nothing, or prints nothing, or to
-  choose which of its figures a Quarto report shows.
+  pick which figures a report shows.
   Covers all 72 exports — signatures, return shapes, required Seurat metadata columns,
   bare-vs-quoted column arguments, the path/figures_path/tables_path disk-write contract,
   Suggests dependencies and version gating, across differential expression, pathway enrichment

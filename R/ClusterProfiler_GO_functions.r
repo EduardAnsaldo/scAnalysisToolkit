@@ -29,7 +29,9 @@
 #'   `org.Hs.eg.db`) and MSigDB collections. Default `getOption("scAnalysisToolkit.species", "mouse")`
 #' @param ... Additional arguments (unused)
 #'
-#' @return Invisible NULL; creates CSV files and PDF plots
+#' @return A `sat_result` list: `results` (the clusterProfiler result, or NULL) and `plots`
+#'   (`dotplot`, plus `network` / `network_filtered` with `run_network = TRUE`). Nothing is printed
+#'   (see [show_plots()]); CSV files and PDF plots are written to `local_path`.
 #'
 #' @export
 GO_overrepresentation_analysis <- function (significant_genes, all_genes, local_path, ontology = 'ALL', minGSSize = 5, maxGSSize = 400, filename = '', group = '', drop_levels = F, levels_to_drop = c(), simplify_function = min, simplify_by = 'p.adjust', simplify_terms = T, run_network = F, network_n_terms = 100, nterms_to_plot = 50, font_size = 8,  species = getOption("scAnalysisToolkit.species", "mouse"), ...)  {
@@ -39,10 +41,11 @@ GO_overrepresentation_analysis <- function (significant_genes, all_genes, local_
      set_enrichment_color_scale()
 
      if (length(significant_genes) <= 4) {
-          p1 <- create_no_data_plot()
-          print(p1)
-          return(invisible(NULL))
+          return(.as_result(list(results = NULL, plots = list(dotplot = create_no_data_plot()))))
      }
+
+     network <- NULL
+     network_filtered <- NULL
 
      enrichment_results <- clusterProfiler::enrichGO(gene = significant_genes,
                     universe = all_genes,
@@ -77,24 +80,19 @@ GO_overrepresentation_analysis <- function (significant_genes, all_genes, local_
             #    x = 'p.adjust',
                label_format = 60,
                font.size = font_size)
-          print(p1)
           ggsave(plot = p1, filename = paste0(filename, 'GO overrepresentation_analysis_dotplot_', ontology,'.pdf'), width = 10, height = 18, path = local_path)
 
           ## =  Enrichmap clusters the 50 most significant (by padj) GO terms to visualize relationships between terms
           if (run_network) {
-               p2 <- try(enrichplot::emapplot(enrichment_results_unfiltered, showCategory = network_n_terms) + ggtitle(paste0(filename, 'GO Overrepresentation analysis ', ontology)))
-               print(p2)
-               p2 <- try(enrichplot::emapplot(enrichment_results, showCategory = network_n_terms) + ggtitle(paste0(filename, 'GO Overrepresentation analysis filtered terms', ontology)))
-               print(p2)
-            #    ggsave(plot = p2, filename = paste0(filename, 'GO_overrepresentation_analysis_network_', ontology,'.pdf'), width = 14, height = 18, path = local_path)
-
+               network <- tryCatch(enrichplot::emapplot(enrichment_results_unfiltered, showCategory = network_n_terms) + ggtitle(paste0(filename, 'GO Overrepresentation analysis ', ontology)), error = function(e) NULL)
+               network_filtered <- tryCatch(enrichplot::emapplot(enrichment_results, showCategory = network_n_terms) + ggtitle(paste0(filename, 'GO Overrepresentation analysis filtered terms', ontology)), error = function(e) NULL)
           }
-
-          # ggsave(plot = p2, filename = paste0(filename, 'GO_overrepresentation_analysis_network_', ontology,'.pdf'), width = 14, height = 18, path = local_path)
      } else {
           p1 <- create_no_data_plot()
-          print(p1)
      }
+     .maybe_print(p1, network, network_filtered)
+     .as_result(list(results = enrichment_results,
+                     plots = list(dotplot = p1, network = network, network_filtered = network_filtered)))
 }
 
 #' Gene Ontology Gene Set Enrichment Analysis
@@ -115,7 +113,8 @@ GO_overrepresentation_analysis <- function (significant_genes, all_genes, local_
 #'   `org.Hs.eg.db`) and MSigDB collections. Default `getOption("scAnalysisToolkit.species", "mouse")`
 #' @param ... Additional arguments (unused)
 #'
-#' @return Invisible NULL; creates CSV files and PDF plots
+#' @return A `sat_result` list: `results` (the GSEA result) and `plots$dotplot` (NULL when fewer
+#'   than two terms). Nothing is printed (see [show_plots()]).
 #'
 #' @details
 #' Genes are ranked by log2 fold change. The analysis uses gseGO with mouse
@@ -146,12 +145,13 @@ GO_GSEA_analysis <- function (results, local_path, ontology = 'ALL', group, minG
      gsea_results_table <- as_tibble(gsea_results)
      write.csv(gsea_results_table, here::here(local_path, paste0('Gene_Set_Enrichment_Analysis_results_', ontology,'.csv')))
 
+     p3 <- NULL
      if (nrow(gsea_results_table) > 1) {
           p3 <- enrichplot::dotplot(gsea_results,
                showCategory=50,
                title = paste0('GSEA analysis ', group, ' - ', ontology),
                label_format = 60)
-          print(p3)
+          .maybe_print(p3)
           ggsave(plot = p3, filename = paste0('GSEA_dotplot_', ontology,'.pdf'), width = 10, height = 18, path = local_path)
 
           ## Add similarity matrix to thenes,  termsim slot of enrichment result
@@ -161,6 +161,7 @@ GO_GSEA_analysis <- function (results, local_path, ontology = 'ALL', group, minG
         # try(enrichplot::emapplot(gsea_results) + ggtitle(paste0('GSEA analysis ', ontology)))
         #   ggsave(paste0('GSEA_network_', ontology,'.pdf'), width = 14, height = 18, path = local_path)
            }
+     .as_result(list(results = gsea_results, plots = list(dotplot = p3)))
 }
 
 #' GO Functional Analysis on Differential Expression Results
@@ -182,7 +183,9 @@ GO_GSEA_analysis <- function (results, local_path, ontology = 'ALL', group, minG
 #' @param top_n_genes Integer or NULL; number of top genes to use for ORA. If NULL, uses all significant genes. Default NULL
 #' @param ... Additional arguments passed to GO_overrepresentation_analysis
 #'
-#' @return Invisible NULL; creates output directories with enrichment results
+#' @return A `sat_result` list: `results_up`, `results_down`, `gsea_up`, `gsea_down` and
+#'   `plots$up` / `plots$down` (each `dotplot`, `network`, `network_filtered`, `gsea`). Nothing is
+#'   printed (see [show_plots()]).
 #'
 #' @export
 GO_functional_analysis <- function (results,  grouping_var, path='./', FC_threshold = 0.3, p_value_threshold = 0.05, group1 = '', group2 = '', run_GSEA = FALSE, top_n_genes = NULL, ...) {
@@ -206,12 +209,10 @@ cluster <- grouping_var
 
       ######################## ORA ########################
 
-      GO_overrepresentation_analysis(significant_genes, all_genes, local_path, group = group2, ...)
+      ora_up <- GO_overrepresentation_analysis(significant_genes, all_genes, local_path, group = group2, ...)
 
       #################### GSEA ####################
-     if (run_GSEA) {
-      GO_GSEA_analysis(results, local_path, group = group2, ...)
-     }
+      gsea_up <- if (run_GSEA) GO_GSEA_analysis(results, local_path, group = group2, ...)
 
 
 ######################################## DOWN ########################################
@@ -231,15 +232,18 @@ cluster <- grouping_var
 
       ######################## ORA ########################
 
-      GO_overrepresentation_analysis(significant_genes, all_genes, local_path, group = group1, ...)
-
+      ora_down <- GO_overrepresentation_analysis(significant_genes, all_genes, local_path, group = group1, ...)
 
       #################### GSEA ####################
-      if (run_GSEA) {
-      GO_GSEA_analysis(results, local_path, group1, ...)
-      }
+      gsea_down <- if (run_GSEA) GO_GSEA_analysis(results, local_path, group1, ...)
 
-      return()
+      direction_plots <- function(ora, gsea) c(ora$plots, list(gsea = gsea$plots$dotplot))
+      .as_result(list(results_up   = ora_up$results,
+                      results_down = ora_down$results,
+                      gsea_up      = gsea_up$results,
+                      gsea_down    = gsea_down$results,
+                      plots        = list(up   = direction_plots(ora_up, gsea_up),
+                                          down = direction_plots(ora_down, gsea_down))))
 }
 
 #' GO Functional Analysis for Cluster Identification
@@ -260,7 +264,8 @@ cluster <- grouping_var
 #' @param ... Additional arguments passed to GO_overrepresentation_analysis_multiple_lists
 #'   (e.g., ontology, minGSSize, maxGSSize, simplify_terms)
 #'
-#' @return ggplot object; dot plot showing enriched GO terms across clusters
+#' @return The [GO_overrepresentation_analysis_multiple_lists()] result: `results` and
+#'   `plots$dotplot`
 #'
 #' @details
 #' This function:
@@ -296,9 +301,7 @@ GO_functional_analysis_cluster_identification <- function (scRNAseq, results, pa
         as.list() |>
         map(~ .x[!is.na(.x)])
 
-    overrepresentation_results <- GO_overrepresentation_analysis_multiple_lists(gene_lists, all_genes = all_genes, local_path = local_path, grouping_var = 'Clusters', ...)
-
-    return(overrepresentation_results$plot)
+    GO_overrepresentation_analysis_multiple_lists(gene_lists, all_genes = all_genes, local_path = local_path, grouping_var = 'Clusters', ...)
 }
 
 #' GO Overrepresentation Analysis for Multiple Gene Lists
@@ -328,7 +331,7 @@ GO_functional_analysis_cluster_identification <- function (scRNAseq, results, pa
 #'   `org.Hs.eg.db`) and MSigDB collections. Default `getOption("scAnalysisToolkit.species", "mouse")`
 #' @param ... Additional arguments (unused)
 #'
-#' @return List with two elements: plot (ggplot object) and results (enrichment results)
+#' @return A `sat_result` list: `results` (enrichment results) and `plots$dotplot`
 #'
 #' @details
 #' Uses mouse annotation database (org.Mm.eg.db) with gene symbols. Creates a dot plot
@@ -391,5 +394,5 @@ GO_overrepresentation_analysis_multiple_lists <- function (gene_list, all_genes,
 #           print(p1)
           ggsave(plot = p1, filename = paste0(filename, 'GO overrepresentation_analysis_dotplot_', ontology,'.pdf'), width = 10, height = 18, path = local_path)
      }
-     return(list(plot = p1, results = enrichment_results))
+     .as_result(list(results = enrichment_results, plots = list(dotplot = p1)))
 }

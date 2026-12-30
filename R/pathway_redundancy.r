@@ -935,6 +935,9 @@ plot_pathway_topic_genes <- function(res, pattern, where = 'label', top_genes = 
 #' @param padj,min_sim,resolution,seed,label_by Passed to [collapse_pathway_redundancy()]
 #' @param n_clusters Integer; clusters to show in the bar plot
 #' @param max_clusters Integer; clusters to colour in the network
+#' @param topic_genes Integer; genes shown in each topic's driving-genes plot. Default 25
+#' @param gene_padj Named numeric or NULL; per-gene adjusted p-values colouring the topic gene
+#'   plots (see [plot_pathway_topic_genes()]). Default NULL
 #'
 #' @return NULL when the collapse found nothing, otherwise a list of \code{clusters} (the
 #'   \code{pathway_clusters} object) and \code{plots}, itself a list of \code{clusters} (the bar
@@ -946,7 +949,8 @@ run_pathway_redundancy_analysis <- function(enrichment_results, local_path, file
                                             title = NULL, topics = NULL, padj = 0.05,
                                             min_sim = 0.25, resolution = 1, seed = 1,
                                             label_by = 'collection',
-                                            n_clusters = 15, max_clusters = 12) {
+                                            n_clusters = 15, max_clusters = 12,
+                                            topic_genes = 25, gene_padj = NULL) {
 
     redundancy <- collapse_pathway_redundancy(enrichment_results, padj = padj,
                                               min_sim = min_sim, resolution = resolution,
@@ -959,6 +963,8 @@ run_pathway_redundancy_analysis <- function(enrichment_results, local_path, file
     # Static: this is what gets saved, and ggsave() cannot take a widget. A caller wanting the
     # interactive network calls plot_pathway_cluster_map(interactive = TRUE) on the result.
     cluster_network <- plot_pathway_cluster_map(redundancy, max_clusters = max_clusters)
+    # Carried along so show_plots() / report_plots() can redraw it as the interactive widget
+    attr(cluster_network, 'pathway_clusters') <- redundancy
 
     ggsave(plot = cluster_barplot,
            filename = paste0(filename, 'Pathway_redundancy_clusters_barplot.pdf'),
@@ -983,7 +989,8 @@ run_pathway_redundancy_analysis <- function(enrichment_results, local_path, file
             }
             slug <- sanitize_for_filename(topic_name)
             topic_terms_plot <- plot_pathway_topic(redundancy, topic_pattern)
-            topic_genes_plot <- plot_pathway_topic_genes(redundancy, topic_pattern)
+            topic_genes_plot <- plot_pathway_topic_genes(redundancy, topic_pattern,
+                                                         top_genes = topic_genes, padj = gene_padj)
             ggsave(plot = topic_terms_plot,
                    filename = paste0(filename, 'Pathway_redundancy_topic_', slug, '_terms.pdf'),
                    width = 8, height = 7, path = local_path)

@@ -276,8 +276,73 @@ Source and installed versions drift. Check `formals()` before relying on anythin
 | `interactive =` on `plot_pathway_cluster_map` | 0.11.0 | as above |
 | `gene_to_jaspar`, `ID_to_symbol`, `plot_dorc_genes`, `create_tracks_patchwork(2)`, `create_group_palette`, `create_analysis_directory`, `validate_cell_counts`, `plot_gene_lists`, `add_gene_labels_layer`, `create_no_data_plot`, `set_enrichment_color_scale` | 0.12.0 | `object is not exported by 'namespace:scAnalysisToolkit'` |
 
+| `plot_names`, `show_plots`, `report_plots`; the `$plots` element; silent-by-default | 0.14.0 | `could not find function`; older results have no `$plots` and print their figures at call time |
+
 ```r
 'collapse_redundancy' %in% names(formals(pseudobulk))              # >= 0.11.0
+'show_plots' %in% getNamespaceExports('scAnalysisToolkit')         # >= 0.14.0
 'gene_to_jaspar' %in% getNamespaceExports('scAnalysisToolkit')     # >= 0.12.0
 packageVersion('scAnalysisToolkit')
 ```
+
+## 7. Printing and reporting (≥ 0.14.0)
+
+**No function prints by default.** Every figure-producing DE, enrichment, clustering and annotation
+function writes its files and returns a `sat_result` list: data at the top level, every figure under
+`plots`, nested by stable names. Printing a result lists both instead of drawing.
+
+| function | `plots` paths |
+|---|---|
+| `pseudobulk()`, `DEG_FindMarkers()`, `bulk_analysis()` | `scatter`, `volcano`, `gene_lists/<list>/{scatter, volcano}`, `enrichment/{up, down}/{bar, gsea, redundancy/{clusters, network, topics/<topic>/{terms, genes}}}` |
+| `pathway_functional_analysis()` | `{up, down}/{bar, gsea, redundancy/...}` |
+| `GO_functional_analysis()` | `{up, down}/{dotplot, network, network_filtered, gsea}` |
+| `pathway_overrepresentation_analysis()` | `bar`, `redundancy/...` |
+| `GO_overrepresentation_analysis()` | `dotplot`, `network`, `network_filtered` |
+| `*_GSEA_analysis()`, `*_multiple_lists()`, `*_cluster_identification()` | `dotplot` (`clusters` with `per_cluster = TRUE`) |
+| `perform_seurat_clustering()` | `filter_umap`, `elbow`, `cell_cycle`, `resolutions`, `clusters`, `clusters_by_group`, `groups` |
+| `extract_cell_counts()` | `frequency` |
+| `top_genes_per_cluster()` | `dotplot`, `enrichment/...` |
+| `annotate_seurat_with_SingleR_Eduard()` | `umap`, `umap_by_group` |
+
+Only the figures actually made are present (e.g. no `elbow` with `plot_elbow = FALSE`, no
+`enrichment` without `run_pathway_enrichment = TRUE`, a topic matching nothing is absent).
+
+**Selecting.** `show_plots(x, which = NULL, exclude = NULL, interactive = FALSE)` and
+`report_plots()` take glob patterns over these paths: `*` matches within one level, `**` across
+levels, and a pattern naming a branch selects everything under it (`'enrichment'`,
+`'enrichment/up/redundancy'`). `x` may be one result, one plot, or a nested named list of results;
+paths are then matched per result, not including the list names.
+
+```r
+show_plots(de, 'volcano')
+show_plots(de, exclude = c('scatter', 'gene_lists'))
+show_plots(de_pb$Tcells, c('volcano', '**/topics/lipid/*'))   # every contrast of one cell type
+show_plots(de, 'enrichment/up/redundancy/network', interactive = TRUE)   # chunk value = widget
+```
+
+**Reporting nested results.** From a chunk with `#| results: asis`:
+
+```r
+report_plots(de_pb,                                   # de_pb[[cell_type]][[contrast]]
+             show   = list(.default = c('volcano', 'enrichment/*/bar'),
+                           'KO vs WT in females' = 'volcano',      # a contrast, every cell type
+                           'B cells/KO vs WT' = character()),     # one section: no figures
+             layout = 2, notes = list('KO vs WT' = 'Plain-language description.'),
+             level = 2, id_prefix = 'pb')
+```
+
+- One heading per list name, anchored `{#sec-<id_prefix>-<slugged path>}`; `level` is the outermost.
+- `show`, `exclude`, `layout`, `notes`: one value for every section, or a named list looked up by
+  full path (`'cell type/contrast'`), then each name in the path from the innermost out, then
+  `.default`.
+- A leaf with `fit_error` (e.g. from a `tryCatch` around the wrapper) or `results = NULL` gets a
+  `callout-warning` instead of figures.
+- Selected redundancy networks are drawn as the plotly widget in their own chunk (`fig-height: 9`)
+  after the section's figures when `interactive = TRUE` (default). Needs `knitr`; widgets need
+  `plotly` and `htmltools` (all Suggests).
+
+**Printing at call time.** `options(scAnalysisToolkit.print_plots = TRUE)` prints the DE scatter and
+volcano, the enrichment bar plots (unless `collapse_redundancy`), GSEA and GO dotplots, the clustering
+figures, the cell-count plot, the marker dotplot and the SingleR UMAP as they are made. The
+single-plot builders (`volcano_plot()`, `scatterplot()`, `plot_deg_counts()`, `plot_gene_lists()`)
+never print; they return a visible plot. ATAC functions keep printing as before.

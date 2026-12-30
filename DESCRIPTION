@@ -85,7 +85,9 @@ Suggests:
     org.Mm.eg.db,
     org.Hs.eg.db,
     future,
-    ggbeeswarm
+    ggbeeswarm,
+    knitr,
+    htmltools
 Remotes:
     buenrostrolab/FigR,
     caleblareau/BuenColors

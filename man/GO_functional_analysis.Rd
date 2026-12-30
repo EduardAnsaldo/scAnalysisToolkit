@@ -40,7 +40,9 @@ log2FoldChange, padj}
 \item{...}{Additional arguments passed to GO_overrepresentation_analysis}
 }
 \value{
-Invisible NULL; creates output directories with enrichment results
+A \code{sat_result} list: \code{results_up}, \code{results_down}, \code{gsea_up}, \code{gsea_down} and
+\code{plots$up} / \code{plots$down} (each \code{dotplot}, \code{network}, \code{network_filtered}, \code{gsea}). Nothing is
+printed (see \code{\link[=show_plots]{show_plots()}}).
 }
 \description{
 Wrapper function that performs comprehensive GO enrichment analysis on differential

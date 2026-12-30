@@ -152,7 +152,11 @@ top_peaks_per_cluster <- function (seurat, n_genes_to_plot = 3, grouping_var = '
     if (check_run_enrichment(run_pathway_enrichment)) {
         # Filter out peaks without correlated genes for enrichment
         da_peaks_for_enrichment <- da_peaks |> ungroup() |> filter(.data$has_correlated_gene)
-        ClusterProfiler_results <- pathway_functional_analysis_cluster_identification(seurat, da_peaks_for_enrichment, path=results_path, object_annotations = object_annotations, identities = grouping_var, top_gene_number = Inf, ...)
+        enrichment <- pathway_functional_analysis_cluster_identification(seurat, da_peaks_for_enrichment, path=results_path, object_annotations = object_annotations, identities = grouping_var, top_gene_number = Inf, ...)
+        # The enrichment functions now return a result with `plots` and print nothing; keep this
+        # function's plot return, and the per-cluster print it used to get
+        ClusterProfiler_results <- enrichment$plots$dotplot %||% enrichment$plots$clusters
+        if (isTRUE(list(...)$per_cluster)) print(ClusterProfiler_results)
     }
 
     # Remove internal tracking column before returning
@@ -438,6 +442,7 @@ run_differential_accessibility <- function(seurat, comparison, group1, group2, i
         test_type = 'Wilcox_ATAC',
         ...
     )
+    print(volcanoplot_output)
 
     # With gene names
     volcanoplot_output <- volcano_plot(
@@ -455,12 +460,13 @@ run_differential_accessibility <- function(seurat, comparison, group1, group2, i
         test_type = 'Wilcox_ATAC_closest_genes',
         ...
     )
+    print(volcanoplot_output)
 
     # Overrepresentation analysis — use only correlated-gene peaks for enrichment
     results_for_enrichment <- da_results$results |> filter(.data$has_correlated_gene)
 
     if (check_run_enrichment(run_pathway_enrichment)) {
-        pathway_functional_analysis(
+        enrichment <- pathway_functional_analysis(
             results = results_for_enrichment,
             grouping_var = cluster,
             path = path,
@@ -470,6 +476,10 @@ run_differential_accessibility <- function(seurat, comparison, group1, group2, i
             group2 = group2,
             ...
         )
+        # The enrichment functions no longer print; keep showing what they used to
+        directions <- enrichment$plots[c('up', 'down')]
+        if (!isTRUE(list(...)$collapse_redundancy)) walk(compact(map(directions, 'bar')), print)
+        walk(compact(map(directions, 'gsea')), print)
     }
 
     # Remove internal tracking column before returning
@@ -617,6 +627,7 @@ compare_motive_activity_pairwise <- function(seurat, cluster_id, other_cluster_i
 
 
   plot <- volcano_plot(differential_activity_cluster, group1 = other_cluster_id, group2 = cluster_id, cluster = cluster_title, local_figures_path = figures_path, FC_threshold = 0.25, p_value_threshold = 0.05, test_type = 'Wilcox_ChromVar_motif', ...)
+  print(plot)
 
     # Create a list of motif sets to iterate over
     motif_sets <- list(

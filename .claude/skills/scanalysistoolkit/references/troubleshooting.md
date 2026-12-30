@@ -129,16 +129,17 @@ then fails because the levels are not numeric.
 → A staged early return. `perform_seurat_clustering(regress_cell_cycle = TRUE, dimensions = NULL)`
 returns `list(seurat, stage = "select_dimensions")`. `process_multimodal_seurat()` has three stages
 (`"dimensions"`, `"resolutions"`, `"complete"`) keyed on which of five arguments are `NULL`.
-→ Branch on `$stage`, pick your dimensions/resolutions from the printed plots, and call again.
+→ Branch on `$stage`, pick your dimensions/resolutions from the plots (`show_plots(res)`), and call
+again.
 
 **`cc <- run_cellchat_analysis(seurat)` gives `NULL` after a long run.** **[bug]**
 → The function ends in `return(invisible(NULL))` despite documenting a CellChat object.
 → Pass `output_file = 'path/to/cellchat.rds'` and `readRDS()` it.
 
-**Attributes vanish from a `pathway_overrepresentation_analysis()` result.**
-→ It returns a bare ggplot carrying `enrichment_results`, `pathway_clusters` and
-`pathway_redundancy_plots` as **attributes**. Adding any layer (`p + theme(...)`) drops them.
-→ Read the attributes first, then modify the plot.
+**`$plot_up`, `$redundancy_plots_up`, `$scatterplot`, `$resolution_plot`, `attr(p, 'enrichment_results')` are `NULL`.**
+→ Pre-0.14.0 return shapes. Since 0.14.0 every figure sits under `$plots` and the data at the top
+level: `res$plots$enrichment$up$bar`, `res$plots$volcano`, `clustering$plots$resolutions`,
+`pathway_overrepresentation_analysis()`'s `$results` / `$redundancy`. `plot_names(res)` lists them.
 
 **`ggsave()` fails on a plot from `plot_pathway_overlap()` or `plot_pathway_cluster_map(interactive = TRUE)`.**
 → The first returns a `ComplexHeatmap::Heatmap`, the second a plotly htmlwidget. Neither is a ggplot.
@@ -149,11 +150,12 @@ top-level value of its own chunk.
 
 ## Nothing printed, nothing saved
 
-**`pseudobulk(collapse_redundancy = TRUE)` prints no figures at all.**
-→ Intended. In that mode the ClusterProfiler path prints nothing — not even the plain
-over-representation bar plots.
-→ Place them yourself from `$enrichment$plot_up`, `$plot_down`,
-`$redundancy_plots_up$clusters` / `$network` / `$topics`.
+**A DE, enrichment, clustering or annotation call shows no figures.**
+→ Intended since 0.14.0: nothing prints. The figures are on the result under `$plots`.
+→ `show_plots(res, 'volcano')` in a chunk, `report_plots(nested_results, show = ...)` for repeated
+sections, or `options(scAnalysisToolkit.print_plots = TRUE)` to print at call time in the console.
+The single-plot builders (`volcano_plot()`, `scatterplot()`, `plot_deg_counts()`) return a visible
+ggplot, so they draw when they are a chunk's last value and not when assigned.
 
 **A figure argument seems to be ignored.**
 → `top_genes_per_cluster()` accepts `figures_path` and never uses it — its dot plot is returned, not

@@ -23,9 +23,12 @@ perform_seurat_clustering(seurat, npcs = 100, dimensions = 30, k_param = 20,
 SCTransform → PCA → UMAP → `FindNeighbors` → `FindClusters` at every resolution. Use this rather than
 hand-rolling normalisation.
 
-**Returns a 7-element list:** `seurat`, `resolution_plot` (a patchwork object; a `gtable` in 0.12.x and earlier), `detailed_plots` (`NULL`, or
-a list of `cluster_plot`, `group_split_plot`, `groups_plot`), `dimensions`, `resolutions`,
-`selected_resolution`, `cell_cycle_plot`.
+**Returns a `sat_result` list:** `seurat`, `dimensions`, `resolutions`, `selected_resolution`, and
+`plots`, holding only the figures that were made: `filter_umap` (with `filter_variable`), `elbow`
+(with `plot_elbow`), `cell_cycle` (before/after regression), `resolutions` (patchwork grid, one UMAP
+per resolution) and, with `selected_resolution`, `clusters`, `clusters_by_group`, `groups`. Nothing
+is printed: `show_plots(res, c('elbow', 'resolutions'))`. (Before 0.14.0: `resolution_plot`,
+`detailed_plots`, `cell_cycle_plot`, all printed.)
 
 ⚠️ **`seurat <- perform_seurat_clustering(seurat)` silently replaces your object with a list.**
 
@@ -66,8 +69,8 @@ when `selected_resolution` is supplied.
   pattern was unanchored and also removed genes like `Trap1` and `Trak2`.
 - `cell_cycle_species` only affects which casing is tried first: Seurat's `CellCycleScoring` falls
   back to case-insensitive matching (with a warning), so scores are the same either way.
-- The resolution grid is printed as a side effect as well as returned, so it appears even if you
-  discard it.
+- The early return (`regress_cell_cycle = TRUE, dimensions = NULL`) is
+  `list(seurat, stage = "select_dimensions", plots = list(elbow))`.
 
 ## `process_multimodal_seurat()`
 
@@ -151,7 +154,9 @@ levels present in the object are filled — empty factor levels are dropped firs
 in all three modes; `NULL` keeps the default. Set it on subsets, where the column name does not say
 what the denominator is.
 
-Always prints the plot and invisibly returns it.
+**Returns a `sat_result` list** (0.14.0+; before, an invisible ggplot that was also printed):
+`counts` (long per-sample counts and frequencies), `frequency_table`, `count_table` (the wide CSVs)
+and `plots$frequency`. Nothing is printed.
 
 **Writes** — tables via `here::here()` (**project-root** relative), figures via `ggsave(path=)`
 (**`getwd()`** relative). If those differ, your tables and figures land in different trees. Filenames
@@ -177,14 +182,16 @@ top_genes_per_cluster(seurat, n_genes_to_plot = 3, grouping_var = 'seurat_cluste
 
 ⚠️ **`grouping_var` here is a quoted string** — the opposite convention from `extract_cell_counts()`.
 
-**Returns a 5-element list:** `plot` (the dotplot), `ClusterProfiler_results`, `topn`, `top100`,
-`seurat.markers`.
+**Returns a `sat_result` list:** `topn`, `top100`, `seurat.markers`, `enrichment` (`NULL`, or
+`list(results)` with `run_pathway_enrichment = TRUE`) and `plots`: `dotplot`, plus `enrichment`
+(`dotplot`, or `clusters` with `per_cluster = TRUE`). Nothing is printed. (Before 0.14.0: `plot` and
+`ClusterProfiler_results`.)
 
 **Writes** to `tables_path` only, via `here::here()`: `top100_<object_annotations>.tsv`,
 `top10_<object_annotations>.tsv`, `top100_gene_names_per_cluster_<object_annotations>.tsv`.
 
 ⚠️ **`figures_path` is accepted and documented but never used** — the dotplot is returned, not saved.
-`ggsave()` it yourself.
+`ggsave(plot = res$plots$dotplot, ...)` it yourself.
 
 **Preconditions.** `FindAllMarkers` runs on the **current `DefaultAssay` as-is** — no assay is set and
 **`PrepSCTFindMarkers()` is not called**, so run it first when grouping by a custom or subclustered
@@ -216,14 +223,16 @@ a bare `if (annotation_basis == "cluster_fine")`, with no `match.arg()`. On R �
 **One call adds one column.** To get all four, call it four times:
 
 ```r
-seurat <- annotate_seurat_with_SingleR_Eduard(seurat, local_path = figures_path,
-                                              annotation_basis = 'cluster_coarse')
-seurat <- annotate_seurat_with_SingleR_Eduard(seurat, local_path = figures_path,
-                                              annotation_basis = 'cell_coarse')
+res <- annotate_seurat_with_SingleR_Eduard(seurat, local_path = figures_path,
+                                           annotation_basis = 'cluster_coarse')
+seurat <- res$seurat
+show_plots(res, 'umap')
 ```
 
 Adds `labels_per_cluster_{fine,coarse}` / `labels_per_cell_{coarse,fine}` and **sets `Idents()` to
-it**. Returns the Seurat object.
+it**. ⚠️ **Returns `list(seurat, plots)` since 0.14.0** (before: the Seurat object) —
+`seurat <- annotate_seurat_with_SingleR_Eduard(...)` now replaces your object with a list. `plots`
+holds `umap` and, with `split_by_groups = TRUE`, `umap_by_group`. Nothing is printed.
 
 **Preconditions.** `seurat_clusters` (hard-coded, both `cluster_*` branches); `Groups` when
 `split_by_groups = TRUE`; an `RNA` assay **and an `SCT` assay** — it ends with an unconditional

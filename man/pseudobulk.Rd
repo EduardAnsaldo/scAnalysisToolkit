@@ -133,8 +133,11 @@ plot labels, \code{results}, \code{test_type}, ...) cannot be passed; here (and 
 directories so several comparisons can share one \code{path}.}
 }
 \value{
-List with elements (the same for every DE wrapper; on failure \code{results} and the
-plot and enrichment elements are NULL and the counts hold the reason):
+A \code{sat_result} list (the same for every DE wrapper; on failure \code{results} and
+\code{enrichment} are NULL, \code{plots} is empty and the counts hold the reason). Nothing is
+printed: draw figures with \code{\link[=show_plots]{show_plots()}} or \code{\link[=report_plots]{report_plots()}}, list them with \code{\link[=plot_names]{plot_names()}}.
+Set \code{options(scAnalysisToolkit.print_plots = TRUE)} to print the scatter and volcano
+plots (and enrichment bar plots) at call time instead.
 \item{all_count}{Integer; number of significant DEGs}
 \item{UP_count}{Integer; number of upregulated genes}
 \item{DOWN_count}{Integer; number of downregulated genes}
@@ -142,16 +145,15 @@ plot and enrichment elements are NULL and the counts hold the reason):
 \item{dds}{The fitted DESeqDataSet (pseudobulk only)}
 \item{contrast_labels}{List; the plot labels describing the comparison the contrast encodes
 (pseudobulk only)}
-\item{scatterplot}{ggplot; scatterplot object, or NULL if it failed}
-\item{volcanoplot}{ggplot; volcano plot object, or NULL if it failed}
-\item{gene_list_plots}{Named list of \code{scatterplot}/\code{volcanoplot} pairs, one per
-element of \code{gene_lists_to_plot}, or NULL}
-\item{enrichment}{NULL unless \code{run_pathway_enrichment = TRUE}; then a list of
-plot_up, plot_down (ggplots), results_up, results_down (clusterProfiler
+\item{enrichment}{NULL unless \code{run_pathway_enrichment = TRUE}; then the data of
+\code{\link[=pathway_functional_analysis]{pathway_functional_analysis()}}: results_up, results_down (clusterProfiler
 \code{enrichResult} objects, NULL when nothing was enriched), redundancy_up,
-redundancy_down (\code{pathway_clusters} objects) and redundancy_plots_up,
-redundancy_plots_down (lists of \code{clusters}, \code{network} and \code{topics} plots).
-The four redundancy elements are NULL unless \code{collapse_redundancy = TRUE}}
+redundancy_down (\code{pathway_clusters} objects, NULL unless
+\code{collapse_redundancy = TRUE}) and gsea_up, gsea_down (NULL unless \code{run_GSEA})}
+\item{plots}{Named list of figures: \code{scatter}, \code{volcano} (NULL if the plot
+failed), \code{gene_lists/<list>/\{scatter, volcano\}} and
+\code{enrichment/\{up, down\}/\{bar, gsea, redundancy/\{clusters, network,
+    topics/<topic>/\{terms, genes\}\}\}}. \code{up} is genes up in \code{group2}.}
 }
 \description{
 Orchestrates a full pseudobulk differential expression analysis workflow including

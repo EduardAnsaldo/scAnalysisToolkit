@@ -974,6 +974,7 @@ compare_DORC_scores_pairwise <- function(seurat, dorcMat.s, RNAmat.s, umap.d, cl
   cluster_title  <- ifelse(is.null(cluster), paste0(cluster_id, ' vs ', other_cluster_id), cluster)
   # Generate volcano plot showing differential activity between clusters
   plot <- volcano_plot(differential_activity_cluster, group1 = other_cluster_id, group2 = cluster_id, cluster = cluster_title, local_figures_path = figures_path, FC_threshold = 0.25, p_value_threshold = 0.05, test_type = 'Wilcox_DORC', ...)
+  print(plot)
 
   #################### UP ####################
 

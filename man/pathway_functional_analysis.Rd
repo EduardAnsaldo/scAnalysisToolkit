@@ -46,24 +46,19 @@ otherwise resolve to the same directory, and \code{create_analysis_directory} de
 earlier one. Default ''}
 
 \item{collapse_redundancy}{Logical; passed to \code{\link[=pathway_overrepresentation_analysis]{pathway_overrepresentation_analysis()}} to
-additionally collapse the enriched terms into non-redundant gene-overlap clusters. When TRUE,
-nothing is printed and every plot is returned instead. Default FALSE}
+additionally collapse the enriched terms into non-redundant gene-overlap clusters; the
+figures come back under \code{plots$up$redundancy} / \code{plots$down$redundancy}. Default FALSE}
 
 \item{...}{Additional arguments passed to pathway_overrepresentation_analysis}
 }
 \value{
-List with eight elements: plot_up and plot_down (ggplots for genes up in \code{group2}
-and in \code{group1}), results_up and results_down, the corresponding clusterProfiler
-\code{enrichResult} objects (NULL when no enrichment was run or none was found),
-redundancy_up and redundancy_down, the \code{pathway_clusters} objects from
-\code{\link[=collapse_pathway_redundancy]{collapse_pathway_redundancy()}}, and redundancy_plots_up and redundancy_plots_down, each a
-list of \code{clusters} (bar plot), \code{network} and \code{topics} (named by topic, each
-with \code{terms} and \code{genes}). The four redundancy elements are NULL unless
-\code{collapse_redundancy = TRUE}. Use \code{as_tibble()} on a results element for the same
-table written to CSV.
-
-With \code{collapse_redundancy = TRUE} nothing is printed -- not the over-representation bar
-plots either -- so every figure comes back for the caller to place.
+A \code{sat_result} list: \code{results_up} / \code{results_down} (clusterProfiler \code{enrichResult}s
+for genes up in \code{group2} / \code{group1}; NULL when nothing was enriched), \code{redundancy_up}
+/ \code{redundancy_down} (\code{pathway_clusters} objects, with \code{collapse_redundancy = TRUE}),
+\code{gsea_up} / \code{gsea_down} (with \code{run_GSEA = TRUE}) and \code{plots$up} / \code{plots$down}, each with
+\code{bar}, \code{gsea} and \code{redundancy} (\code{clusters}, \code{network}, \verb{topics/<topic>/\{terms, genes\}}; the topic
+gene plots are coloured by each gene's adjusted p-value). Nothing is printed; see
+\code{\link[=show_plots]{show_plots()}} and \code{\link[=report_plots]{report_plots()}}.
 }
 \description{
 Wrapper function that performs comprehensive pathway enrichment analysis on differential

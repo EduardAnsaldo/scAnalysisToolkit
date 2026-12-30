@@ -4,8 +4,9 @@ description: >
   API reference for the scAnalysisToolkit R package. Use when writing, fixing or reviewing R code
   that calls it; when about to hand-roll Seurat, Signac, SingleR, DESeq2, clusterProfiler,
   scRepertoire or CellChat code for single-cell work, to check whether a wrapper already exists;
-  or when a scAnalysisToolkit call errors, returns early, writes nothing, or prints nothing.
-  Covers all 69 exports — signatures, return shapes, required Seurat metadata columns,
+  or when a scAnalysisToolkit call errors, returns early, writes nothing, or prints nothing, or to
+  choose which of its figures a Quarto report shows.
+  Covers all 72 exports — signatures, return shapes, required Seurat metadata columns,
   bare-vs-quoted column arguments, the path/figures_path/tables_path disk-write contract,
   Suggests dependencies and version gating, across differential expression, pathway enrichment
   and redundancy collapse, clustering and annotation, TCR repertoire, ATAC differential
@@ -104,10 +105,18 @@ one group name plus the cluster, so two contrasts sharing those collide. Only
 `pseudobulk()` passes one automatically (from `contrast_labels$file_tag`). Vary `cluster` or pass
 `file_suffix` explicitly for every other looped comparison.
 
-**Print vs return is argument-dependent.** `pseudobulk()` normally prints its own scatter and volcano.
-With `collapse_redundancy = TRUE` the ClusterProfiler path prints **nothing at all** — not even the
-plain over-representation bar plots — and every figure comes back on the result for you to place:
-`$enrichment$plot_up`, `$plot_down`, `$redundancy_plots_up$clusters` / `$network` / `$topics`.
+**⚠️ Nothing prints (0.14.0+).** The DE wrappers, the enrichment functions, clustering, cell counts,
+markers and SingleR compute, write their files and return every figure under `$plots`; the notebook
+chooses what to show. `plot_names(res)` (or printing `res`) lists the figure paths;
+`show_plots(res, 'volcano')` draws matches in a chunk; `report_plots(nested, show = ...)` writes
+headings + figure chunks for cell type × contrast lists from a `results: asis` chunk.
+`options(scAnalysisToolkit.print_plots = TRUE)` restores printing at call time for console work.
+Details in `contracts.md` §7.
+
+```r
+de <- pseudobulk(seurat, 'Samples', 'WT', 'KO', run_pathway_enrichment = TRUE)
+show_plots(de, c('volcano', 'enrichment/*/bar'))     # globs: * one level, ** any depth
+```
 
 **Staged early returns.** `perform_seurat_clustering()` and `process_multimodal_seurat()` return
 **lists, not Seurat objects**, and sometimes short ones. `seurat <- perform_seurat_clustering(seurat)`
@@ -132,7 +141,7 @@ clustering, SingleR and CellChat functions. **ATAC functions are mouse-only** (g
 
 ## Function index
 
-69 exports plus one S3 method. Column two is what you would reach for it *for*.
+72 exports plus two S3 methods. Column two is what you would reach for it *for*.
 
 ### Clustering and annotation — `references/clustering-annotation.md`
 
@@ -152,12 +161,21 @@ clustering, SingleR and CellChat functions. **ATAC functions are mouse-only** (g
 | `pseudobulk()` | **default DE.** One profile per sample → DESeq2. Needs ≥2 replicates per group |
 | `DEG_FindMarkers()` | per-cell Wilcoxon on the SCT (default) or RNA assay — fallback when there are no replicates |
 | `bulk_analysis()` | true bulk RNA-seq from a counts table (+ optional `sample_info`); same designs and contrasts as `pseudobulk()` |
-| `volcano_plot()` | volcano from a DE results table; always prints and saves |
-| `scatterplot()` | log-log group-mean scatter; always prints and saves |
+| `volcano_plot()` | volcano from a DE results table; saves and returns it |
+| `scatterplot()` | log-log group-mean scatter; saves and returns it |
 | `plot_deg_counts()` | UP/DOWN bar plot across cell types |
 | `plot_gene_lists()` | scatter + volcano restricted to named gene lists |
 | `validate_cell_counts()` | check a comparison has enough cells before running DE |
 | `add_gene_labels_layer()` | the `geom_text_repel` layer the DE plots use, for custom plots |
+
+### Printing and reporting — `references/contracts.md` §7 — **needs ≥ 0.14.0**
+
+| function | reach for it when |
+|---|---|
+| `plot_names()` | listing the figure paths a result (or nested list of results) carries |
+| `show_plots()` | drawing chosen figures in one chunk; `interactive = TRUE` for the plotly network |
+| `report_plots()` | headings + per-section figure chunks for nested results (cell type × contrast), with per-section `show` / `layout` / `notes` and failure callouts |
+| `print.sat_result()` | S3 print method — a result's data elements and figure paths, without drawing |
 
 ### Pathway enrichment — `references/pathway-enrichment.md`
 

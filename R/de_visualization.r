@@ -49,7 +49,6 @@ scatterplot <- function (results, group1, group2, local_figures_path, FC_thresho
     if (!scatter_applicable) {
         message('Scatterplot is not applicable for this contrast; saving a placeholder')
         placeholder <- create_no_data_plot('Scatterplot not applicable\nfor this contrast')
-        print(placeholder)
         ggsave(plot = placeholder, filename = paste0(test_type, '_scatter_DEG_in_', cluster, file_suffix, '.pdf'), path = local_figures_path)
         return(placeholder)
     }
@@ -156,7 +155,6 @@ scatterplot <- function (results, group1, group2, local_figures_path, FC_thresho
        scale_y_log10(limits =  c(0.5, mylims), expand = expansion(mult = c(0.01, 0.1)))
 
     ggsave(plot = scatter_plot, filename = paste0(test_type,'_scatter_DEG_in_', cluster, file_suffix, '.pdf'), path = local_figures_path)
-    print(scatter_plot)
     return(scatter_plot)
 }
 
@@ -392,7 +390,6 @@ volcano_plot <- function (results, group1, group2, cluster, local_figures_path, 
         scale_x_continuous(n.breaks = 8)
 
     ggsave(plot = volcano_plot, filename = paste0(test_type, '_volcano_in_', cluster, file_suffix, '.pdf'), path = local_figures_path)
-    print(volcano_plot)
     return(volcano_plot)
 }
 
@@ -486,7 +483,6 @@ plot_deg_counts <- function(deg_counts_df, figures_path, group2 = NULL, group1 =
 
     # Save plot
     ggsave(paste0(figures_path, '/DEG_counts_barplot_', data_type, file_suffix, '.pdf'), plot = p, width = width, height = height)
-    print(p)
 
     return(p)
 }

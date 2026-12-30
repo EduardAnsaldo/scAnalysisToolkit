@@ -37,7 +37,9 @@ runs all clusters simultaneously via compareCluster. Default FALSE}
 or pathway_overrepresentation_analysis (e.g., minGSSize, maxGSSize, nterms_to_plot)}
 }
 \value{
-ggplot or patchwork object; enriched pathways across clusters
+A \code{sat_result} list. Default: the \code{\link[=pathway_overrepresentation_analysis_multiple_lists]{pathway_overrepresentation_analysis_multiple_lists()}}
+result (\code{results}, \code{plots$dotplot}). With \code{per_cluster = TRUE}: \code{results} (one
+\code{enrichResult} per cluster) and \code{plots$clusters} (the combined patchwork).
 }
 \description{
 Performs pathway enrichment analysis using MSigDB collections on marker genes from

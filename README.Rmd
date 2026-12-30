@@ -90,12 +90,14 @@ clustering_results <- perform_seurat_clustering(
   resolutions = c(0.1, 0.25, 0.5)
 )
 
-# Cell type annotation
-annotated_seurat <- annotate_seurat_with_SingleR_Eduard(
+# Cell type annotation (returns the annotated object and its plots)
+annotation <- annotate_seurat_with_SingleR_Eduard(
   seurat_object,
   local_path = "./results",
-  database = "ImmGen"
+  database = "ImmGen",
+  annotation_basis = "cluster_coarse"
 )
+seurat_object <- annotation$seurat
 
 # Differential expression analysis
 de_results <- pseudobulk(
@@ -144,18 +146,16 @@ plot_pathway_topic(clusters, "lipid")
 plot_pathway_topic_genes(clusters, "lipid")
 ```
 
-With `collapse_redundancy = TRUE` the enrichment call prints nothing at all — not even the
-over-representation bar plots. It writes its figures and tables to disk and hands every plot back,
-so you decide which ones appear and where:
+Like every figure in the package, these are written to disk and returned under `plots`, not
+printed (see [Choosing what the report shows](#choosing-what-the-report-shows)):
 
 ```{r redundancy-returned, eval=FALSE}
-enrichment <- de_results$enrichment
-
-enrichment$plot_up                          # over-representation bar plot
-enrichment$redundancy_plots_up$clusters     # one bar per collapsed cluster
-enrichment$redundancy_plots_up$network      # terms linked by gene overlap
-enrichment$redundancy_plots_up$topics$lipid$terms
-enrichment$redundancy_plots_up$topics$lipid$genes
+show_plots(de_results, c(
+  "enrichment/up/bar",                        # over-representation bar plot
+  "enrichment/up/redundancy/clusters",        # one bar per collapsed cluster
+  "enrichment/up/redundancy/network",         # terms linked by gene overlap
+  "enrichment/up/redundancy/topics/lipid"     # the topic's terms and driving genes
+))
 ```
 
 `plot_pathway_cluster_map()` can also return an interactive plotly network, where every node
@@ -164,5 +164,37 @@ worth asking for, because the static version can only label one term per cluster
 the value of a top-level expression for knitr to embed it:
 
 ```{r interactive-network, eval=FALSE}
-plot_pathway_cluster_map(de_results$enrichment$redundancy_up, interactive = TRUE)
+show_plots(de_results, "enrichment/up/redundancy/network", interactive = TRUE)
+# or directly: plot_pathway_cluster_map(de_results$enrichment$redundancy_up, interactive = TRUE)
 ```
+
+### Choosing what the report shows
+
+No function prints. Each one writes its figures and tables to disk and returns every figure under
+`plots`, so the notebook decides what appears in the report. `plot_names()` lists what a result
+carries, and `show_plots()` draws the figures matching a pattern (`*` matches one level, `**` any
+number):
+
+```{r show-plots, eval=FALSE}
+plot_names(de_results)
+#> scatter  volcano  enrichment/up/bar  enrichment/up/redundancy/clusters  ...
+
+show_plots(de_results, "volcano")                         # just the volcano
+show_plots(de_results, exclude = "scatter")               # everything but the scatter
+show_plots(clustering_results, c("elbow", "resolutions"))
+```
+
+For a run over many cell types and contrasts, collect the results in a nested named list and let
+`report_plots()` write a heading per cell type and contrast, each with its own figures, from a chunk
+with `#| results: asis`:
+
+```{r report-plots, eval=FALSE}
+report_plots(
+  de,                                           # de[[cell_type]][[contrast]]
+  show = list(.default = c("volcano", "enrichment/*/bar"),
+              "KO vs WT in females" = "volcano")  # fewer figures for one contrast
+)
+```
+
+For interactive work, `options(scAnalysisToolkit.print_plots = TRUE)` prints figures as they are
+made, as earlier versions did.

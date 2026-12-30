@@ -4,17 +4,17 @@
 #' Run SCTransform, PCA and UMAP for the RNA assay
 #'
 #' Internal helper encapsulating the SCTransform -> (VDJ quieting) -> PCA ->
-#' (optional Harmony integration) -> (optional elbow) -> (optional UMAP) sequence so it
+#' (optional Harmony integration) -> (optional UMAP) sequence so it
 #' can be run more than once with different `vars.to.regress` (e.g. for a before/after
 #' cell-cycle-regression comparison). Assumes the RNA assay is already split when
 #' `integrate_rna = TRUE`.
 #'
-#' @param run_umap Logical; if FALSE, stop after PCA/elbow (no UMAP). Default TRUE
+#' @param run_umap Logical; if FALSE, stop after PCA (no UMAP). Default TRUE
 #' @return The Seurat object with SCT assay, PCA (and Harmony/UMAP reductions).
 #' @noRd
 run_sct_pca_umap <- function(seurat, vars_to_regress, npcs, dimensions, n_neighbors,
                              seed, verbose, quiet_vdj, integrate_rna, rna_reduction,
-                             plot_elbow, run_umap = TRUE) {
+                             run_umap = TRUE) {
     # Normalize RNA data with SCTransform
     seurat <- SCTransform(seurat, verbose = verbose, assay = 'RNA',
                           vars.to.regress = vars_to_regress)
@@ -41,11 +41,6 @@ run_sct_pca_umap <- function(seurat, vars_to_regress, npcs, dimensions, n_neighb
                                   orig.reduction = 'pca',
                                   new.reduction = 'harmony',
                                   verbose = verbose)
-    }
-
-    # Plot elbow plot if requested
-    if (plot_elbow) {
-        print(ElbowPlot(seurat, ndims = npcs))
     }
 
     # Run UMAP if requested (skipped when dimensions have not been selected yet)
@@ -77,7 +72,7 @@ run_sct_pca_umap <- function(seurat, vars_to_regress, npcs, dimensions, n_neighb
 #' @param resolutions Numeric vector; clustering resolutions to test. Default c(0.05, 0.1, 0.15, 0.25, 0.375, 0.5)
 #' @param filter_variable Character or FALSE; metadata column to filter by. Default FALSE
 #' @param keep_values Character vector; values to keep when filtering. Default NULL
-#' @param plot_elbow Logical; whether to plot elbow plot. Default TRUE
+#' @param plot_elbow Logical; whether to make the elbow plot (`plots$elbow`). Default TRUE
 #' @param seed Integer; random seed for reproducibility. Default 3514L
 #' @param verbose Logical; whether to print detailed messages. Default FALSE
 #' @param selected_resolution Numeric; resolution for detailed analysis. If NULL, only
@@ -110,7 +105,7 @@ run_sct_pca_umap <- function(seurat, vars_to_regress, npcs, dimensions, n_neighb
 #' @param plot_cell_cycle_umap Logical; when `regress_cell_cycle = TRUE`, also compute an
 #'   unregressed embedding and produce a `FeaturePlot_scCustom` of S.Score and G2M.Score
 #'   on the UMAP before vs after regression (saved to `figures_path` if provided and
-#'   returned as `cell_cycle_plot`). Set FALSE to skip the extra unregressed pass.
+#'   returned as `plots$cell_cycle`). Set FALSE to skip the extra unregressed pass.
 #'   Default TRUE
 #' @param algorithm Integer; clustering algorithm passed to `FindClusters` (1 = original Louvain,
 #'   2 = Louvain with multilevel refinement, 3 = SLM, 4 = Leiden). Default 4
@@ -119,18 +114,22 @@ run_sct_pca_umap <- function(seurat, vars_to_regress, npcs, dimensions, n_neighb
 #' @param species `"mouse"` or `"human"`; sets the default `cell_cycle_species`. Default
 #'   `getOption("scAnalysisToolkit.species", "mouse")`
 #'
-#' @return List with elements:
+#' @return A `sat_result` list with elements:
 #'   \item{seurat}{Processed Seurat object with clusters}
-#'   \item{resolution_plot}{Grid of UMAP plots for all resolutions}
-#'   \item{detailed_plots}{List of detailed plots for selected resolution or NULL}
 #'   \item{dimensions}{Number of dimensions used}
 #'   \item{resolutions}{Resolutions tested}
 #'   \item{selected_resolution}{Resolution selected for detailed analysis}
-#'   \item{cell_cycle_plot}{Before/after cell-cycle FeaturePlot (or NULL)}
+#'   \item{plots}{Named list of figures, each present only when produced: \code{filter_umap}
+#'     (with \code{filter_variable}), \code{elbow} (with \code{plot_elbow}), \code{cell_cycle}
+#'     (before/after regression FeaturePlots), \code{resolutions} (grid of UMAPs, one per
+#'     resolution), and with \code{selected_resolution}: \code{clusters}, \code{clusters_by_group}
+#'     and \code{groups}}
 #'
-#'   When called with `regress_cell_cycle = TRUE` and `dimensions = NULL`, instead
-#'   returns a short list \code{list(seurat, stage = "select_dimensions")} after
-#'   displaying the regressed elbow plot, so dimensions can be chosen before re-running.
+#'   Nothing is printed; draw figures with [show_plots()], e.g.
+#'   \code{show_plots(clustering, c("elbow", "resolutions"))}. When called with
+#'   `regress_cell_cycle = TRUE` and `dimensions = NULL`, instead returns
+#'   \code{list(seurat, stage = "select_dimensions", plots = list(elbow))} so dimensions can be
+#'   chosen from the regressed elbow before re-running.
 #'
 #' @export
 perform_seurat_clustering <- function(
@@ -159,6 +158,8 @@ perform_seurat_clustering <- function(
     cluster_random_seed = seed,
     species = getOption("scAnalysisToolkit.species", "mouse")
 ) {
+    plots <- list()
+
     # Filter object
     if (!is.null(filter_variable)) {
         if (is.null(keep_values)) {
@@ -168,8 +169,7 @@ perform_seurat_clustering <- function(
             stop(paste0("Column '", filter_variable, "' not found in seurat metadata"))
         }
         seurat <- subset(seurat, subset = !!sym(filter_variable) %in% keep_values)
-        p1 <- DimPlot(seurat, label = T) + ggtitle(paste0('Filtered by ', filter_variable, ' values: ', paste(keep_values, collapse = ', '))) + theme(legend.position = "none")
-        print(p1)
+        plots$filter_umap <- DimPlot(seurat, label = T) + ggtitle(paste0('Filtered by ', filter_variable, ' values: ', paste(keep_values, collapse = ', '))) + theme(legend.position = "none")
     }
 
     # Determine which reduction to use for downstream steps
@@ -228,24 +228,24 @@ perform_seurat_clustering <- function(
         if (is.null(dimensions)) {
             seurat <- run_sct_pca_umap(seurat, after_vars, npcs, dimensions, n_neighbors,
                                        seed, verbose, quiet_vdj, integrate_rna, rna_reduction,
-                                       plot_elbow = TRUE, run_umap = FALSE)
+                                       run_umap = FALSE)
             message("Examine the regressed SCTransform elbow, then re-run with `dimensions` set.")
-            return(list(seurat = seurat, stage = "select_dimensions"))
+            plots$elbow <- ElbowPlot(seurat, ndims = npcs)
+            .maybe_print(plots$elbow)
+            return(.as_result(list(seurat = seurat, stage = "select_dimensions", plots = plots)))
         }
 
         # Before: embed without cell cycle regression, capture signature FeaturePlots
         if (plot_cell_cycle_umap) {
             seurat <- run_sct_pca_umap(seurat, base_vars, npcs, dimensions, n_neighbors,
-                                       seed, verbose, quiet_vdj, integrate_rna, rna_reduction,
-                                       plot_elbow = FALSE)
+                                       seed, verbose, quiet_vdj, integrate_rna, rna_reduction)
             before_s   <- FeaturePlot_scCustom(seurat, features = "S.Score",   reduction = "umap") + ggtitle("S.Score - before")
             before_g2m <- FeaturePlot_scCustom(seurat, features = "G2M.Score", reduction = "umap") + ggtitle("G2M.Score - before")
         }
 
         # After: embed with cell cycle regression (this is the object we keep)
         seurat <- run_sct_pca_umap(seurat, after_vars, npcs, dimensions, n_neighbors,
-                                   seed, verbose, quiet_vdj, integrate_rna, rna_reduction,
-                                   plot_elbow = plot_elbow)
+                                   seed, verbose, quiet_vdj, integrate_rna, rna_reduction)
 
         if (plot_cell_cycle_umap) {
             after_s   <- FeaturePlot_scCustom(seurat, features = "S.Score",   reduction = "umap") + ggtitle("S.Score - after")
@@ -257,13 +257,13 @@ perform_seurat_clustering <- function(
                 ggsave(paste0('UMAP_cell_cycle_before_after_', object_annotations, '.pdf'),
                        plot = cell_cycle_plot, path = figures_path, width = 12, height = 10)
             }
-            print(cell_cycle_plot)
         }
     } else {
         seurat <- run_sct_pca_umap(seurat, vars_to_regress, npcs, dimensions, n_neighbors,
-                                   seed, verbose, quiet_vdj, integrate_rna, rna_reduction,
-                                   plot_elbow = plot_elbow)
+                                   seed, verbose, quiet_vdj, integrate_rna, rna_reduction)
     }
+    if (plot_elbow) plots$elbow <- ElbowPlot(seurat, ndims = npcs)
+    plots$cell_cycle <- cell_cycle_plot
 
     # Find neighbors and clusters
     seurat <- FindNeighbors(seurat, dims = 1:dimensions, k.param = k_param, verbose = verbose, reduction = rna_reduction)
@@ -279,11 +279,9 @@ perform_seurat_clustering <- function(
         })
 
     # Arrange plots in grid
-    resolution_plot <- wrap_plots(p)
-    print(resolution_plot)
+    plots$resolutions <- wrap_plots(p)
 
     # If a specific resolution is selected, generate detailed plots
-    detailed_plots <- NULL
     if (!is.null(selected_resolution)) {
         Idents(seurat) <- paste0('SCT_snn_res.', selected_resolution)
         seurat[['seurat_clusters']] <- Idents(seurat)
@@ -319,20 +317,17 @@ perform_seurat_clustering <- function(
             ggtitle(paste0('R ', selected_resolution)) +
             theme(legend.position = "right")
 
-        detailed_plots <- list(cluster_plot = p1, group_split_plot = p2, groups_plot = p3)
-        walk(detailed_plots, print)
+        plots <- c(plots, list(clusters = p1, clusters_by_group = p2, groups = p3))
     }
 
-    # Return list with processed seurat object and plots
-    list(
+    do.call(.maybe_print, unname(plots))
+    .as_result(list(
         seurat = seurat,
-        resolution_plot = resolution_plot,
-        detailed_plots = detailed_plots,
         dimensions = dimensions,
         resolutions = resolutions,
         selected_resolution = selected_resolution,
-        cell_cycle_plot = cell_cycle_plot
-    )
+        plots = plots
+    ))
 }
 
 ## Cell Counting and Statistics Functions
@@ -365,7 +360,9 @@ perform_seurat_clustering <- function(
 #'   from the column name, e.g. "Frequency per cell_type". Set it when the denominator is not
 #'   obvious from the column name, e.g. when `seurat` is a subset such as DCs only.
 #'
-#' @return Invisibly returns the ggplot object, which is also printed. Creates output files:
+#' @return A `sat_result` list: `counts` (long per-sample table of counts and frequencies),
+#'   `frequency_table` and `count_table` (the wide tables written to CSV) and `plots$frequency`
+#'   (the bar plot). Nothing is printed; see [show_plots()]. Creates output files:
 #'   \itemize{
 #'     \item Frequency table CSV: Percentage of each cluster per sample
 #'     \item Count table CSV: Raw cell counts per cluster per sample
@@ -426,7 +423,6 @@ extract_cell_counts <- function(seurat, grouping_var, figures_path, tables_path,
             guides(alpha = 'none')+
             theme(axis.text.x = element_text(angle = 45, hjust = 1, vjust = 1))
         ggsave(plot = plot2, filename =  paste0(englue('frequency_per_{{grouping_var}}_per_sample '), object_annotations, '.pdf'), width = 12, height = 6, path = figures_path)
-        print(plot2)
     } else if (plot_grouping == "Groups") {
         # Stacked bar plot showing composition of Groups within each grouping_var
         plot2 <- ggplot(seurat@meta.data, aes(x={{grouping_var}}, fill=.data$Groups)) +
@@ -436,7 +432,6 @@ extract_cell_counts <- function(seurat, grouping_var, figures_path, tables_path,
             labs(x = englue('{{grouping_var}}'), y = 'Frequency (%)', title = title %||% englue('Composition of Groups per {{grouping_var}}'), fill = 'Groups') +
             theme(axis.text.x = element_text(angle = 45, hjust = 1, vjust = 1))
         ggsave(plot = plot2, filename =  paste0(englue('composition_of_groups_per_{{grouping_var}} '), object_annotations, '.pdf'), width = 10, height = 6, path = figures_path)
-        print(plot2)
     } else if (plot_grouping == "grouping_var") {
         # Stacked bar plot showing composition of grouping_var within each Group (switched axes)
         plot2 <- ggplot(seurat@meta.data, aes(x=.data$Groups, fill={{grouping_var}})) +
@@ -446,11 +441,12 @@ extract_cell_counts <- function(seurat, grouping_var, figures_path, tables_path,
             labs(x = 'Groups', y = 'Frequency (%)', title = title %||% englue('Composition of {{grouping_var}} per Group'), fill = englue('{{grouping_var}}')) +
             theme(axis.text.x = element_text(angle = 45, hjust = 1, vjust = 1))
         ggsave(plot = plot2, filename =  paste0(englue('composition_of_{{grouping_var}}_per_group '), object_annotations, '.pdf'), width = 10, height = 6, path = figures_path)
-        print(plot2)
     } else {
         stop("plot_grouping must be either 'Samples', 'Groups', or 'grouping_var'")
     }
-    invisible(plot2)
+    .maybe_print(plot2)
+    .as_result(list(counts = counts, frequency_table = frequency_table, count_table = count_table,
+                    plots = list(frequency = plot2)))
 }
 #' Process Multimodal Seurat Object with RNA and ATAC Data
 #'

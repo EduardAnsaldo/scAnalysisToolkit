@@ -35,7 +35,8 @@ log2FoldChange, padj}
 \item{...}{Additional arguments (unused)}
 }
 \value{
-Invisible NULL; creates CSV files and PDF plots
+A \code{sat_result} list: \code{results} (the GSEA result) and \code{plots$dotplot} (NULL when fewer
+than two terms). Nothing is printed; see \code{\link[=show_plots]{show_plots()}}.
 }
 \description{
 Performs Gene Set Enrichment Analysis (GSEA) using clusterProfiler's GSEA function

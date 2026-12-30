@@ -37,7 +37,9 @@ from the column name, e.g. "Frequency per cell_type". Set it when the denominato
 obvious from the column name, e.g. when \code{seurat} is a subset such as DCs only.}
 }
 \value{
-Invisibly returns the ggplot object, which is also printed. Creates output files:
+A \code{sat_result} list: \code{counts} (long per-sample table of counts and frequencies),
+\code{frequency_table} and \code{count_table} (the wide tables written to CSV) and \code{plots$frequency}
+(the bar plot). Nothing is printed; see \code{\link[=show_plots]{show_plots()}}. Creates output files:
 \itemize{
 \item Frequency table CSV: Percentage of each cluster per sample
 \item Count table CSV: Raw cell counts per cluster per sample

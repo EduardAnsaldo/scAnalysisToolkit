@@ -25,6 +25,8 @@ pathway_overrepresentation_analysis(
   redundancy_label_by = "collection",
   redundancy_n_clusters = 15,
   redundancy_max_clusters = 12,
+  redundancy_topic_genes = 25,
+  gene_padj = NULL,
   species = getOption("scAnalysisToolkit.species", "mouse"),
   ...
 )
@@ -98,23 +100,23 @@ Default 15}
 \item{redundancy_max_clusters}{Integer; clusters coloured in the redundancy network;
 the rest are drawn grey. Default 12}
 
+\item{redundancy_topic_genes}{Integer; genes shown in each topic's driving-genes plot. Default 25}
+
+\item{gene_padj}{Named numeric vector of per-gene adjusted p-values (names are gene symbols),
+used to colour the topic gene plots. \code{\link[=pathway_functional_analysis]{pathway_functional_analysis()}} supplies it from the DE
+table. Default NULL}
+
 \item{species}{\code{"mouse"} or \code{"human"}; selects the annotation database (\code{org.Mm.eg.db} /
 \code{org.Hs.eg.db}) and MSigDB collections. Default \code{getOption("scAnalysisToolkit.species", "mouse")}}
 
 \item{...}{Additional arguments (unused)}
 }
 \value{
-ggplot object; bar plot of enriched pathways (or no-data plot if insufficient
-genes/results). The clusterProfiler \code{enrichResult} behind the plot is attached as an
-\code{enrichment_results} attribute, so the statistics can be recovered without re-reading the
-CSV: \code{attr(p, 'enrichment_results')}, or \code{as_tibble()} of it for the table that was
-written. The attribute is \code{NULL} when no enrichment was run or none was found. It is an
-attribute rather than a list element because callers rely on the return value being a bare
-ggplot (\code{print}, \code{wrap_plots}, \code{p$data}). When
-\code{collapse_redundancy = TRUE} two more attributes are attached the same way:
-\code{pathway_clusters}, the \code{pathway_clusters} object, and
-\code{pathway_redundancy_plots}, a list of \code{clusters} (bar plot), \code{network} and
-\code{topics} (named by topic, each with \code{terms} and \code{genes}).
+A \code{sat_result} list: \code{results} (the clusterProfiler \code{enrichResult}, setReadable;
+NULL when no enrichment was run or none was found), \code{redundancy} (the \code{pathway_clusters}
+object, with \code{collapse_redundancy = TRUE}) and \code{plots}: \code{bar} (bar plot, or a no-data
+plot) and \code{redundancy} (\code{clusters}, \code{network}, and \verb{topics/<topic>/\{terms, genes\}}). Nothing is
+printed; see \code{\link[=show_plots]{show_plots()}}.
 }
 \description{
 Performs pathway overrepresentation analysis using clusterProfiler's enricher

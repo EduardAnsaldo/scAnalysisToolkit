@@ -604,8 +604,8 @@ check_run_enrichment <- function(run_pathway_enrichment) {
 #' @param distance_from_diagonal_threshold Numeric; distance threshold. Default 0.7
 #' @param ... Additional arguments passed to [scatterplot()] and [volcano_plot()]
 #'
-#' @return A named list, one element per gene list, each a list of `scatterplot` and
-#'   `volcanoplot`; NULL (invisibly) when `gene_lists_to_plot` is NULL
+#' @return A named list, one element per gene list, each a list of `scatter` and `volcano`
+#'   plots (nothing is printed); NULL (invisibly) when `gene_lists_to_plot` is NULL
 #'
 #' @export
 plot_gene_lists <- function(results, gene_lists_to_plot, group1, group2,
@@ -617,7 +617,7 @@ plot_gene_lists <- function(results, gene_lists_to_plot, group1, group2,
     if (is.null(gene_lists_to_plot)) return(invisible(NULL))
 
     purrr::imap(gene_lists_to_plot, \(genes_to_plot, gene_list) list(
-        scatterplot = scatterplot(genes_to_plot = genes_to_plot, gene_list_name = gene_list,
+        scatter = scatterplot(genes_to_plot = genes_to_plot, gene_list_name = gene_list,
                    results = results, group1 = group1, group2 = group2,
                    cluster = cluster,
                    local_figures_path = local_figures_path,
@@ -626,7 +626,7 @@ plot_gene_lists <- function(results, gene_lists_to_plot, group1, group2,
                    label_threshold = label_threshold,
                    distance_from_diagonal_threshold = distance_from_diagonal_threshold,
                    test_type = test_type, ...),
-        volcanoplot = volcano_plot(genes_to_plot = genes_to_plot, gene_list_name = gene_list,
+        volcano = volcano_plot(genes_to_plot = genes_to_plot, gene_list_name = gene_list,
                     results = results, group1 = group1, group2 = group2,
                     cluster = cluster,
                     local_figures_path = local_figures_path,

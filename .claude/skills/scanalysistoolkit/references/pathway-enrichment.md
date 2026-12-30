@@ -41,8 +41,8 @@ pathway_overrepresentation_analysis(significant_genes, all_genes, local_path,
     font_size = 10, label_length = 60, wrap_labels = FALSE, collapse_redundancy = FALSE,
     topics = NULL, redundancy_padj = 0.05, redundancy_min_sim = 0.25,
     redundancy_resolution = 1, redundancy_seed = 1, redundancy_label_by = 'collection',
-    redundancy_n_clusters = 15, redundancy_max_clusters = 12,
-    species = getOption('scAnalysisToolkit.species', 'mouse'), ...)
+    redundancy_n_clusters = 15, redundancy_max_clusters = 12, redundancy_topic_genes = 25,
+    gene_padj = NULL, species = getOption('scAnalysisToolkit.species', 'mouse'), ...)
 
 GO_overrepresentation_analysis(significant_genes, all_genes, local_path, ontology = 'ALL',
     minGSSize = 5, maxGSSize = 400, filename = '', group = '', drop_levels = FALSE,
@@ -53,20 +53,27 @@ GO_overrepresentation_analysis(significant_genes, all_genes, local_path, ontolog
 
 Note `minGSSize` is **4** for the MSigDB entry point and **5** for the others.
 
-**`pathway_overrepresentation_analysis()` returns a bare ggplot carrying three attributes** —
-`enrichment_results` (a `setReadable`-converted `enrichResult`, or `NULL`), `pathway_clusters`, and
-`pathway_redundancy_plots`. ⚠️ **Read the attributes before adding any ggplot layer**; `p + theme(...)`
-drops them.
+**Every function on this page returns a `sat_result` list — data at the top level, figures under
+`plots` — and prints nothing** (0.14.0+; before, `pathway_overrepresentation_analysis()` returned a
+bare ggplot with the data as attributes, and several GO/GSEA functions printed and returned nothing).
+
+`pathway_overrepresentation_analysis()` returns `results` (a `setReadable`-converted `enrichResult`,
+or `NULL`), `redundancy` (the `pathway_clusters` object, with `collapse_redundancy = TRUE`) and
+`plots`: `bar`, and `redundancy` (`clusters`, `network`, `topics/<topic>/{terms, genes}`).
+`gene_padj` (named per-gene adjusted p-values) colours the topic gene plots;
+`pathway_functional_analysis()` passes it from the DE table.
 
 ```r
-p <- pathway_overrepresentation_analysis(sig, universe, local_path = out)
-res <- attr(p, 'enrichment_results')
+ora <- pathway_overrepresentation_analysis(sig, universe, local_path = out)
+ora$results
+show_plots(ora, 'bar')
 ```
 
-It returns a placeholder with all three attributes `NULL`, and writes no CSV, when
-`length(significant_genes) <= 4` or when ≤ 4 symbols survive Entrez mapping. It never prints.
+It returns `results = NULL` with a no-data `bar`, and writes no CSV, when
+`length(significant_genes) <= 4` or when ≤ 4 symbols survive Entrez mapping.
 
-`GO_overrepresentation_analysis()` returns nothing useful and **always prints** its dotplot.
+`GO_overrepresentation_analysis()` returns `results` and `plots`: `dotplot`, plus `network` and
+`network_filtered` with `run_network = TRUE` (each `NULL` if `emapplot()` fails).
 
 **Files.** All into `local_path`, which must already exist.
 
@@ -84,7 +91,7 @@ With `collapse_redundancy = TRUE` and `nrow > 1`, `pathway_overrepresentation_an
 `limits = c(0, 20)`. Unmapped symbols are dropped with a `message()`. The redundancy plot title is
 always `"<filename>Pathways UP in <group>"` regardless of direction.
 `GO_overrepresentation_analysis(run_network = TRUE, simplify_terms = FALSE)` references an object that
-is never assigned — masked by `try()`, so it degrades to a printed `try-error`.
+is never assigned, so `plots$network` comes back `NULL`.
 
 ---
 
@@ -104,13 +111,13 @@ GO_overrepresentation_analysis_multiple_lists(gene_list, all_genes, local_path,
     species = getOption('scAnalysisToolkit.species', 'mouse'), ...)
 ```
 
-`gene_list` is a **named list** of symbol vectors. Both return `list(plot, results)` and write a
+`gene_list` is a **named list** of symbol vectors. Both return `results` and `plots$dotplot` and write a
 `…_gene_lists_results…csv` plus a dotplot at 10×18 when `nrow > 1`.
 
 ⚠️ **Prefer the MSigDB version.** The GO one has two failure modes with no fallback: with ≤ 1
 enriched term `p1` is never assigned and it errors with `object 'p1' not found`, and there is no
 `NULL` guard on an empty `compareCluster` result. The MSigDB twin returns a no-data placeholder in
-both cases (and prints it).
+both cases.
 
 Note `simplify_terms` defaults to `TRUE` in `GO_overrepresentation_analysis` but `FALSE` in its
 multiple-lists variant.
@@ -126,8 +133,8 @@ GO_GSEA_analysis(results, local_path, ontology = 'ALL', group, minGSSize = 5,
                  maxGSSize = 500, pvalueCutoff = 0.05, species = getOption('scAnalysisToolkit.species', 'mouse'), ...)
 ```
 
-`results` needs `genes`, `log2FoldChange`, `padj`. Both return nothing useful and **print** their
-dotplot when `nrow > 1`.
+`results` needs `genes`, `log2FoldChange`, `padj`. Both return `results` (the GSEA result) and
+`plots$dotplot` (`NULL` unless `nrow > 1`).
 
 ⚠️ In `GO_GSEA_analysis()`, `group` is required but sits **after** `ontology`, so a positional third
 argument silently binds to `ontology`. Always name it.
@@ -154,13 +161,15 @@ These split `results` into UP and DOWN by `FC_threshold` and run over-representa
 ⚠️ **`grouping_var` here is not a column name.** It is free text pasted into the output directory
 name — normally the cell type or cluster label.
 
-**`pathway_functional_analysis()` returns an 8-element list:** `plot_up`, `plot_down`, `results_up`,
-`results_down`, `redundancy_up`, `redundancy_down`, `redundancy_plots_up`, `redundancy_plots_down`.
-The four redundancy elements are `NULL` unless `collapse_redundancy = TRUE`. It **prints `plot_up` and
-`plot_down` only when `collapse_redundancy = FALSE`** — in redundancy mode nothing is printed at all.
+**`pathway_functional_analysis()` returns** `results_up`, `results_down`, `redundancy_up`,
+`redundancy_down`, `gsea_up`, `gsea_down` and `plots$up` / `plots$down`, each with `bar`, `gsea` and
+`redundancy` (`clusters`, `network`, `topics/<topic>/{terms, genes}`). `up` is genes up in `group2`.
+The redundancy elements are `NULL` unless `collapse_redundancy = TRUE`, the GSEA ones unless
+`run_GSEA = TRUE`.
 
-`GO_functional_analysis()` returns `NULL`, always prints, and has **no `file_suffix` and no
-`collapse_redundancy`**.
+`GO_functional_analysis()` returns `results_up`, `results_down`, `gsea_up`, `gsea_down` and
+`plots$up` / `plots$down` (`dotplot`, `network`, `network_filtered`, `gsea`). It has **no
+`file_suffix` and no `collapse_redundancy`**.
 
 ⚠️ **Directories are recreated destructively** via `create_analysis_directory()`, which calls
 `unlink()` first:
@@ -189,8 +198,9 @@ GO_functional_analysis_cluster_identification(scRNAseq, results, path = './',
 `results` is `FindAllMarkers()` output — needs `cluster`, `gene`, `avg_log2FC`, `p_val_adj`.
 `scRNAseq[['RNA']]` supplies the universe via `Features()`.
 
-The MSigDB version returns a ggplot, or a patchwork with `per_cluster = TRUE` (only that branch
-prints). The GO version returns the dotplot and does not print, and has no `per_cluster`.
+Both return the multiple-lists result (`results`, `plots$dotplot`). The MSigDB version with
+`per_cluster = TRUE` returns `results` (one `enrichResult` per cluster) and `plots$clusters` (a
+patchwork) instead. The GO version has no `per_cluster`.
 
 ---
 

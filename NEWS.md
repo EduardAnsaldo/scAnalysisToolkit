@@ -17,11 +17,44 @@
 * `run_DEG_functional_analysis()` and `run_overrepresentation_analysis()` are removed; call
   `pathway_functional_analysis()` or `pathway_overrepresentation_analysis()` directly.
 
-* The DE wrappers return the same list: `all_count`, `UP_count`, `DOWN_count`, `results`,
-  `scatterplot`, `volcanoplot`, `gene_list_plots` and `enrichment` (plus `dds` and `contrast_labels`
-  from `pseudobulk()`), on failure too. `DEG_FindMarkers(assay = 'RNA')` and `bulk_analysis()` now
-  return their scatter and volcano plots, a failed plot gives a warning and `NULL` instead of an
-  error, and `plot_gene_lists()` returns its plots instead of printing the gene names.
+* **Nothing prints any more.** The DE wrappers, the pathway and GO enrichment functions,
+  `perform_seurat_clustering()`, `extract_cell_counts()`, `top_genes_per_cluster()` and
+  `annotate_seurat_with_SingleR_Eduard()` write their files as before and return every figure under
+  a `plots` element; `volcano_plot()`, `scatterplot()` and `plot_deg_counts()` return their plot
+  without printing it. `options(scAnalysisToolkit.print_plots = TRUE)` prints at call time again.
+
+* New `plot_names()`, `show_plots()` and `report_plots()` choose which figures a notebook shows:
+  `show_plots(res, 'volcano')` in a chunk, or `report_plots()` for headings and figures per cell
+  type and contrast, with per-section selection and a callout for comparisons that failed
+  (`report_plots()` needs the suggested `knitr`; interactive networks need `plotly` and `htmltools`).
+  Results print as a short summary of their data and figure names.
+
+* Return shapes change to match:
+  * The DE wrappers return `all_count`, `UP_count`, `DOWN_count`, `results`, `enrichment` (data only)
+    and `plots` (plus `dds` and `contrast_labels` from `pseudobulk()` and `bulk_analysis()`), on
+    failure too. `scatterplot`, `volcanoplot` and `gene_list_plots` move to `plots$scatter`,
+    `plots$volcano` and `plots$gene_lists`, and the enrichment figures to `plots$enrichment`.
+  * `pathway_functional_analysis()` returns `results_up`/`down`, `redundancy_up`/`down`,
+    `gsea_up`/`down` and `plots`, replacing `plot_up`, `plot_down` and `redundancy_plots_up`/`down`.
+  * `pathway_overrepresentation_analysis()` returns a list (`results`, `redundancy`, `plots`)
+    instead of a ggplot with attributes.
+  * `GO_overrepresentation_analysis()`, `GO_GSEA_analysis()`, `GO_functional_analysis()` and
+    `pathway_GSEA_analysis()` now return their results and plots instead of nothing.
+  * The `_multiple_lists()` and `_cluster_identification()` functions return `results` and
+    `plots$dotplot` (`plots$clusters` with `per_cluster = TRUE`).
+  * `perform_seurat_clustering()` replaces `resolution_plot`, `detailed_plots` and `cell_cycle_plot`
+    with `plots`.
+  * `extract_cell_counts()` returns its tables and `plots$frequency` instead of the plot.
+  * `top_genes_per_cluster()` replaces `plot` and `ClusterProfiler_results` with `plots` and
+    `enrichment`.
+  * `annotate_seurat_with_SingleR_Eduard()` returns `list(seurat, plots)`: use `$seurat`.
+  * `plot_gene_lists()` returns `scatter` / `volcano` pairs.
+
+* The redundancy topic gene plots are coloured by each gene's adjusted p-value when they come from a
+  DE result, and `redundancy_topic_genes` sets how many genes they show.
+
+* A failed DE plot gives a warning and is left out instead of erroring. `DEG_FindMarkers(assay = 'RNA')`
+  and `bulk_analysis()` now return their scatter and volcano plots.
 
 * `max_overlaps`, `label_size`, `label_threshold` and `distance_from_diagonal_threshold` move from
   the DE wrappers' signatures into `...`, with the same defaults. `...` is now routed to the plot or

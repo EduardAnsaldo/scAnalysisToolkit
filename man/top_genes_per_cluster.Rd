@@ -63,11 +63,16 @@ databases. Default \code{getOption("scAnalysisToolkit.species", "mouse")}}
 \item{...}{Additional arguments passed to ClusterProfiler analysis}
 }
 \value{
-List with elements:
-\item{plot}{ggplot; dot plot of top marker genes}
-\item{ClusterProfiler_results}{ClusterProfiler enrichment results or NULL}
+A \code{sat_result} list with elements:
 \item{topn}{Data frame; top n markers per cluster}
 \item{top100}{Data frame; top 100 markers per cluster}
+\item{seurat.markers}{Data frame; all FindAllMarkers results, with gene descriptions}
+\item{enrichment}{NULL, or with \code{run_pathway_enrichment = TRUE} a list holding the
+enrichment \code{results} of \code{\link[=pathway_functional_analysis_cluster_identification]{pathway_functional_analysis_cluster_identification()}}}
+\item{plots}{\code{dotplot} (top marker genes) and, with enrichment, \code{enrichment}
+(\code{dotplot}, or \code{clusters} with \code{per_cluster = TRUE})}
+
+Nothing is printed; see \code{\link[=show_plots]{show_plots()}}.
 }
 \description{
 Identifies marker genes for each cluster using Seurat's FindAllMarkers and

@@ -26,7 +26,10 @@
 #' @param species `"mouse"` or `"human"`; sets the default `database`. Default
 #'   `getOption("scAnalysisToolkit.species", "mouse")`
 #'
-#' @return Seurat object with annotations added to metadata. Annotation columns:
+#' @return A `sat_result` list: `seurat`, the Seurat object with the annotation added to its
+#'   metadata, and `plots`: `umap` (UMAP coloured by the annotation) and, with
+#'   `split_by_groups = TRUE`, `umap_by_group`. Nothing is printed; see [show_plots()]. The
+#'   annotation column depends on `annotation_basis`:
 #'   \itemize{
 #'     \item labels_per_cluster_fine: Fine cluster annotations
 #'     \item labels_per_cluster_coarse: Coarse cluster annotations
@@ -55,6 +58,7 @@ annotate_seurat_with_SingleR_Eduard <- function(
     )
 
     DefaultAssay(seurat) <- 'RNA'
+    p1 <- NULL
 
     # Annotation logic
     if (annotation_basis == "cluster_fine") {
@@ -76,7 +80,6 @@ annotate_seurat_with_SingleR_Eduard <- function(
         seurat$labels_per_cluster_fine <- annotations
         Idents(seurat) <- 'labels_per_cluster_fine'
         p <- DimPlot(seurat, label = FALSE, label.size = 2.5)
-        print(p)
         ggsave(plot = p, filename = paste0('UMAP_cluster_SingleR_annotations_fine','.pdf'), path = local_path, width = 8, height = 5)
         if (split_by_groups) {
             p1 <- DimPlot(seurat, label = TRUE, label.size = 2.5, split.by = 'Groups')
@@ -101,7 +104,6 @@ annotate_seurat_with_SingleR_Eduard <- function(
         seurat$labels_per_cluster_coarse <- annotations
         Idents(seurat) <- 'labels_per_cluster_coarse'
         p <- DimPlot(seurat, label = TRUE, label.size = 2.5)
-        print(p)
         ggsave(plot = p, filename = paste0('UMAP_cluster_SingleR_annotations_coarse','.pdf'), path = local_path, width = 8, height = 5)
         if (split_by_groups) {
             p1 <- DimPlot(seurat, label = TRUE, label.size = 2.5, split.by = 'Groups')
@@ -121,7 +123,6 @@ annotate_seurat_with_SingleR_Eduard <- function(
         seurat$labels_per_cell_coarse <- predictions_tbl |> pull("labels_per_cell_coarse")
         Idents(seurat) <- 'labels_per_cell_coarse'
         p <- DimPlot_scCustom(seurat, label = FALSE)
-        print(p)
         ggsave(plot = p, filename = paste0('UMAP_cell_SingleR_annotations_coarse','.pdf'), path = local_path, width = 5, height = 5)
         if (split_by_groups) {
             p1 <- DimPlot_scCustom(seurat, label = FALSE, split.by = 'Groups')
@@ -141,7 +142,6 @@ annotate_seurat_with_SingleR_Eduard <- function(
         seurat$labels_per_cell_fine <- predictions_tbl |> pull("labels_per_cell_fine")
         Idents(seurat) <- 'labels_per_cell_fine'
         p <- DimPlot_scCustom(seurat, label = FALSE)
-        print(p)
         ggsave(plot = p, filename = paste0('UMAP_cell_SingleR_annotations_fine','.pdf'), path = local_path, width = 26, height = 5)
         if (split_by_groups) {
             p1 <- DimPlot_scCustom(seurat, label = FALSE, split.by = 'Groups')
@@ -152,7 +152,9 @@ annotate_seurat_with_SingleR_Eduard <- function(
     }
 
     DefaultAssay(seurat) <- 'SCT'
-    return(seurat)
+    plots <- list(umap = p, umap_by_group = p1)
+    .maybe_print(p)
+    .as_result(list(seurat = seurat, plots = plots[!map_lgl(plots, is.null)]))
 }
 
 
@@ -188,11 +190,16 @@ annotate_seurat_with_SingleR_Eduard <- function(
 #'   databases. Default `getOption("scAnalysisToolkit.species", "mouse")`
 #' @param ... Additional arguments passed to ClusterProfiler analysis
 #'
-#' @return List with elements:
-#'   \item{plot}{ggplot; dot plot of top marker genes}
-#'   \item{ClusterProfiler_results}{ClusterProfiler enrichment results or NULL}
+#' @return A `sat_result` list with elements:
 #'   \item{topn}{Data frame; top n markers per cluster}
 #'   \item{top100}{Data frame; top 100 markers per cluster}
+#'   \item{seurat.markers}{Data frame; all FindAllMarkers results, with gene descriptions}
+#'   \item{enrichment}{NULL, or with \code{run_pathway_enrichment = TRUE} a list holding the
+#'     enrichment \code{results} of [pathway_functional_analysis_cluster_identification()]}
+#'   \item{plots}{\code{dotplot} (top marker genes) and, with enrichment, \code{enrichment}
+#'     (\code{dotplot}, or \code{clusters} with \code{per_cluster = TRUE})}
+#'
+#'   Nothing is printed; see [show_plots()].
 #'
 #' @export
 top_genes_per_cluster <- function (seurat, n_genes_to_plot = 3, grouping_var = 'seurat_clusters', object_annotations = '', tables_path = 'results/tables/', figures_path = 'results/figures/', results_path = 'results/', run_pathway_enrichment = FALSE, n_genes_for_enrichment = 100, filter_ig = FALSE, filter_tcr = FALSE, flip_axes = TRUE, dot_scale = 8, species = getOption("scAnalysisToolkit.species", "mouse"), ...) {
@@ -322,6 +329,9 @@ top_genes_per_cluster <- function (seurat, n_genes_to_plot = 3, grouping_var = '
         ClusterProfiler_results <- pathway_functional_analysis_cluster_identification(seurat, seurat.markers, path=results_path, object_annotations = object_annotations, top_gene_number = n_genes_for_enrichment, species = species, ...)
     }
 
-    return(list(plot = plot1, ClusterProfiler_results = ClusterProfiler_results, topn = topn, top100 = top100, seurat.markers = seurat.markers) )
+    .maybe_print(plot1)
+    .as_result(list(topn = topn, top100 = top100, seurat.markers = seurat.markers,
+                    enrichment = if (!is.null(ClusterProfiler_results)) unclass(ClusterProfiler_results)['results'],
+                    plots = list(dotplot = plot1, enrichment = ClusterProfiler_results$plots)))
 
 }

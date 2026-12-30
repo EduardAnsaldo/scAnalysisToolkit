@@ -38,7 +38,10 @@ Default c("cluster_fine", "cell_coarse", "cell_fine")}
 \code{getOption("scAnalysisToolkit.species", "mouse")}}
 }
 \value{
-Seurat object with annotations added to metadata. Annotation columns:
+A \code{sat_result} list: \code{seurat}, the Seurat object with the annotation added to its
+metadata, and \code{plots}: \code{umap} (UMAP coloured by the annotation) and, with
+\code{split_by_groups = TRUE}, \code{umap_by_group}. Nothing is printed; see \code{\link[=show_plots]{show_plots()}}. The
+annotation column depends on \code{annotation_basis}:
 \itemize{
 \item labels_per_cluster_fine: Fine cluster annotations
 \item labels_per_cluster_coarse: Coarse cluster annotations

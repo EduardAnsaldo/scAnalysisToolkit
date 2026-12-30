@@ -17,17 +17,23 @@ paths, where Seurat's `avg_log2FC` is sign-flipped to match.
 `pseudobulk()`, `DEG_FindMarkers()` and `bulk_analysis()` run their statistics core, then the same
 reporting step, and **return the same list**:
 
-`all_count`, `UP_count`, `DOWN_count`, `results`, `scatterplot`, `volcanoplot`, `gene_list_plots`,
-`enrichment` — plus `dds` and `contrast_labels` (after `results`) from `pseudobulk()` and
-`bulk_analysis()`.
+`all_count`, `UP_count`, `DOWN_count`, `results`, `enrichment`, `plots` — plus `dds` and
+`contrast_labels` (after `results`) from `pseudobulk()` and `bulk_analysis()`. The list has class
+`sat_result`; printing it lists the data and the figure paths instead of drawing anything.
 
+- **Nothing is printed** (0.14.0+). Every figure is under `plots`:
+  `scatter`, `volcano`, `gene_lists/<list>/{scatter, volcano}`, and
+  `enrichment/{up, down}/{bar, gsea, redundancy/{clusters, network, topics/<topic>/{terms, genes}}}`
+  (`up` = genes up in `group2`). Draw them with `show_plots(res, 'volcano')` or
+  `report_plots()`; list them with `plot_names(res)`. `options(scAnalysisToolkit.print_plots = TRUE)`
+  prints the scatter, volcano and enrichment bar plots at call time. (Before 0.14.0: top-level
+  `scatterplot`, `volcanoplot`, `gene_list_plots`, and printing.)
 - **On failure** (too few cells or replicates) the names are the same: the three counts hold the
-  reason as a string and every other element is `NULL`. Test `is.null(res$results)`.
-- A plot that errors gives a warning and `NULL` for that element; the counts and `results` still
+  reason as a string, `results` and `enrichment` are `NULL` and `plots` is empty. Test
+  `is.null(res$results)`.
+- A plot that errors gives a warning and is missing from `plots`; the counts and `results` still
   come back.
-- `gene_list_plots` is a named list of `scatterplot` / `volcanoplot` pairs, one per element of
-  `gene_lists_to_plot`, else `NULL`.
-- `enrichment` is `NULL` unless `run_pathway_enrichment = TRUE` (see below).
+- `enrichment` is `NULL` unless `run_pathway_enrichment = TRUE` (see below); it holds data only.
 
 **Explicit arguments common to all three:** `FC_threshold = 0.3`, `p_value_threshold = 0.05`,
 `genes_to_exclude = c()`, `exclude_vdj = FALSE`, `genes_to_plot = NULL`, `gene_lists_to_plot = NULL`,
@@ -123,8 +129,7 @@ reserved names.
 GSEA in both directions.
 
 `collapse_redundancy = TRUE` (≥ 0.11.0) additionally collapses enriched terms into gene-overlap
-clusters — and **suppresses all enrichment printing**, including the plain bar plots. Everything
-comes back on `$enrichment`:
+clusters. Data on `$enrichment`, figures under `$plots$enrichment`:
 
 ```r
 de <- pseudobulk(seurat, comparison = 'Samples', group1 = 'WT', group2 = 'KO',
@@ -132,15 +137,19 @@ de <- pseudobulk(seurat, comparison = 'Samples', group1 = 'WT', group2 = 'KO',
                  run_pathway_enrichment = TRUE,
                  collapse_redundancy = TRUE, topics = c('lipid', 'immune'))
 
-de$enrichment$plot_up                          # over-representation bar plot
+de$enrichment$results_up                       # clusterProfiler enrichResult (or NULL)
 de$enrichment$redundancy_up                    # a pathway_clusters object
-de$enrichment$redundancy_plots_up$clusters     # bar plot of clusters
-de$enrichment$redundancy_plots_up$network      # term-overlap network
-de$enrichment$redundancy_plots_up$topics$lipid$terms
-de$enrichment$redundancy_plots_up$topics$lipid$genes
+de$plots$enrichment$up$bar                     # over-representation bar plot
+de$plots$enrichment$up$redundancy$clusters     # bar plot of clusters
+de$plots$enrichment$up$redundancy$network      # static term-overlap network
+de$plots$enrichment$up$redundancy$topics$lipid$terms
+de$plots$enrichment$up$redundancy$topics$lipid$genes   # coloured by each gene's padj
+show_plots(de, 'enrichment/up/redundancy/network', interactive = TRUE)   # plotly widget
 ```
 
-The four `redundancy*` elements are `NULL` unless `collapse_redundancy = TRUE`. `minGSSize` routes
+The `redundancy_*` elements are `NULL` unless `collapse_redundancy = TRUE`, `gsea_*` unless
+`run_GSEA = TRUE`. The topic genes plots show `redundancy_topic_genes` genes (default 25; routed
+through `...`). `minGSSize` routes
 through `...` to `pathway_overrepresentation_analysis()`, whose default is **4** (the GSEA and
 multiple-lists entry points use 5).
 
@@ -181,7 +190,7 @@ for both assays since 0.14.0) and `figures/Wilcox_{scatter_DEG,volcano}_in_<clus
 group name will delete each other's enrichment directory.
 
 ⚠️ `gene_lists_to_plot` reuses the same output filenames for every list, so each saved PDF
-overwrites the last (the returned `gene_list_plots` keep them all).
+overwrites the last (the returned `plots$gene_lists` keep them all).
 
 ## `bulk_analysis()` — true bulk
 
@@ -249,7 +258,7 @@ volcano_plot(results, group1, group2, cluster, local_figures_path, FC_threshold,
 ```
 
 First seven arguments required. `test_type` uses `match.arg()`, so it defaults to `'Wilcox'` safely.
-**Always prints and saves**, and returns the ggplot. Writes
+Saves and returns the ggplot; does not print (0.14.0+), so it draws only as a chunk's last value. Writes
 `<local_figures_path>/<test_type>_volcano_in_<cluster><file_suffix>.pdf`; the directory must exist.
 
 Silently drops non-significant genes outside the significant range (±3, or ±2 for
@@ -270,7 +279,7 @@ scatterplot(results, group1, group2, local_figures_path, FC_threshold, p_value_t
 ⚠️ **`test_type` has no `match.arg()`** — leaving it at the default length-3 vector errors with
 *"the condition has length > 1"*. Always pass one.
 
-Always prints and saves. Axes default to `Avg_<group1>` / `Avg_<group2>`, log10 with
+Saves and returns the ggplot, without printing (0.14.0+). Axes default to `Avg_<group1>` / `Avg_<group2>`, log10 with
 `limits = c(0.5, max*6)`. `scatter_applicable = FALSE` short-circuits to a saved placeholder.
 
 **Two `Avg_` conventions:** pseudobulk and bulk give DESeq2 **normalised counts**; the Wilcoxon paths
@@ -284,8 +293,8 @@ plot_deg_counts(deg_counts_df, figures_path, group2 = NULL, group1 = NULL, title
     up_color = '#8E063B', down_color = '#023FA5', file_suffix = NULL)
 ```
 
-`deg_counts_df` must have exactly `cell_type`, `UP_count`, `DOWN_count` or it stops. Always prints
-and saves, via raw `paste0()` — so `figures_path` is relative to `getwd()`, not the project root, and
+`deg_counts_df` must have exactly `cell_type`, `UP_count`, `DOWN_count` or it stops. Saves and
+returns the ggplot without printing (0.14.0+); the file path is built with raw `paste0()` — so `figures_path` is relative to `getwd()`, not the project root, and
 must exist. Legend labels become "Up in `group2`" / "Up in `group1`" only when **both** are supplied.
 (The roxygen text quotes different default colours than the code; the values above are the real ones.)
 
@@ -298,7 +307,8 @@ plot_gene_lists(results, gene_lists_to_plot, group1, group2, cluster, local_figu
 ```
 
 Scatter + volcano restricted to named gene lists. `gene_lists_to_plot` is a **named list** of symbol
-vectors. Returns `NULL` invisibly; the output is the files.
+vectors. Returns a named list, one element per gene list, each `list(scatter, volcano)`; `NULL` when
+`gene_lists_to_plot` is `NULL`. Prints nothing.
 
 ⚠️ Every list writes to the **same filenames** — the list name never reaches the filename — so each
 call overwrites the previous. Move or rename between calls.

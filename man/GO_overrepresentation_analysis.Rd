@@ -67,7 +67,9 @@ GO_overrepresentation_analysis(
 \item{...}{Additional arguments (unused)}
 }
 \value{
-Invisible NULL; creates CSV files and PDF plots
+A \code{sat_result} list: \code{results} (the clusterProfiler result, or NULL) and \code{plots}
+(\code{dotplot}, plus \code{network} / \code{network_filtered} with \code{run_network = TRUE}). Nothing is printed
+(see \code{\link[=show_plots]{show_plots()}}); CSV files and PDF plots are written to \code{local_path}.
 }
 \description{
 Performs Gene Ontology (GO) overrepresentation analysis using clusterProfiler's

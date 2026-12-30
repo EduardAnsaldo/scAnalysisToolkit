@@ -31,7 +31,8 @@ for enrichment analysis. Default 50}
 (e.g., ontology, minGSSize, maxGSSize, simplify_terms)}
 }
 \value{
-ggplot object; dot plot showing enriched GO terms across clusters
+The \code{\link[=GO_overrepresentation_analysis_multiple_lists]{GO_overrepresentation_analysis_multiple_lists()}} result: \code{results} and
+\code{plots$dotplot}
 }
 \description{
 Performs Gene Ontology (GO) enrichment analysis on marker genes from multiple

@@ -53,7 +53,7 @@ RunUMAP's \code{n.neighbors}). Default 30}
 
 \item{keep_values}{Character vector; values to keep when filtering. Default NULL}
 
-\item{plot_elbow}{Logical; whether to plot elbow plot. Default TRUE}
+\item{plot_elbow}{Logical; whether to make the elbow plot (\code{plots$elbow}). Default TRUE}
 
 \item{seed}{Integer; random seed for reproducibility. Default 3514L}
 
@@ -98,7 +98,7 @@ title-cases them. Only used when \code{regress_cell_cycle = TRUE}. Default \code
 \item{plot_cell_cycle_umap}{Logical; when \code{regress_cell_cycle = TRUE}, also compute an
 unregressed embedding and produce a \code{FeaturePlot_scCustom} of S.Score and G2M.Score
 on the UMAP before vs after regression (saved to \code{figures_path} if provided and
-returned as \code{cell_cycle_plot}). Set FALSE to skip the extra unregressed pass.
+returned as \code{plots$cell_cycle}). Set FALSE to skip the extra unregressed pass.
 Default TRUE}
 
 \item{algorithm}{Integer; clustering algorithm passed to \code{FindClusters} (1 = original Louvain,
@@ -111,18 +111,22 @@ to reproduce a previous run's clustering (e.g. 0, Seurat's \code{FindClusters} d
 \code{getOption("scAnalysisToolkit.species", "mouse")}}
 }
 \value{
-List with elements:
+A \code{sat_result} list with elements:
 \item{seurat}{Processed Seurat object with clusters}
-\item{resolution_plot}{Grid of UMAP plots for all resolutions}
-\item{detailed_plots}{List of detailed plots for selected resolution or NULL}
 \item{dimensions}{Number of dimensions used}
 \item{resolutions}{Resolutions tested}
 \item{selected_resolution}{Resolution selected for detailed analysis}
-\item{cell_cycle_plot}{Before/after cell-cycle FeaturePlot (or NULL)}
+\item{plots}{Named list of figures, each present only when produced: \code{filter_umap}
+(with \code{filter_variable}), \code{elbow} (with \code{plot_elbow}), \code{cell_cycle}
+(before/after regression FeaturePlots), \code{resolutions} (grid of UMAPs, one per
+resolution), and with \code{selected_resolution}: \code{clusters}, \code{clusters_by_group}
+and \code{groups}}
 
-When called with \code{regress_cell_cycle = TRUE} and \code{dimensions = NULL}, instead
-returns a short list \code{list(seurat, stage = "select_dimensions")} after
-displaying the regressed elbow plot, so dimensions can be chosen before re-running.
+Nothing is printed; draw figures with \code{\link[=show_plots]{show_plots()}}, e.g.
+\code{show_plots(clustering, c("elbow", "resolutions"))}. When called with
+\code{regress_cell_cycle = TRUE} and \code{dimensions = NULL}, instead returns
+\code{list(seurat, stage = "select_dimensions", plots = list(elbow))} so dimensions can be
+chosen from the regressed elbow before re-running.
 }
 \description{
 Executes a comprehensive Seurat clustering pipeline including SCTransform

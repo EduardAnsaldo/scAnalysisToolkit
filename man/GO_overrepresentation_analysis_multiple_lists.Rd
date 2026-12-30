@@ -67,7 +67,7 @@ GO_overrepresentation_analysis_multiple_lists(
 \item{...}{Additional arguments (unused)}
 }
 \value{
-List with two elements: plot (ggplot object) and results (enrichment results)
+A \code{sat_result} list: \code{results} (enrichment results) and \code{plots$dotplot}
 }
 \description{
 Performs Gene Ontology (GO) overrepresentation analysis on multiple gene lists using

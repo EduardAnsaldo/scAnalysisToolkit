@@ -55,24 +55,22 @@
 #'   Default 15
 #' @param redundancy_max_clusters Integer; clusters coloured in the redundancy network;
 #'   the rest are drawn grey. Default 12
+#' @param redundancy_topic_genes Integer; genes shown in each topic's driving-genes plot. Default 25
+#' @param gene_padj Named numeric vector of per-gene adjusted p-values (names are gene symbols),
+#'   used to colour the topic gene plots. [pathway_functional_analysis()] supplies it from the DE
+#'   table. Default NULL
 #' @param species `"mouse"` or `"human"`; selects the annotation database (`org.Mm.eg.db` /
 #'   `org.Hs.eg.db`) and MSigDB collections. Default `getOption("scAnalysisToolkit.species", "mouse")`
 #' @param ... Additional arguments (unused)
 #'
-#' @return ggplot object; bar plot of enriched pathways (or no-data plot if insufficient
-#'   genes/results). The clusterProfiler \code{enrichResult} behind the plot is attached as an
-#'   \code{enrichment_results} attribute, so the statistics can be recovered without re-reading the
-#'   CSV: \code{attr(p, 'enrichment_results')}, or \code{as_tibble()} of it for the table that was
-#'   written. The attribute is \code{NULL} when no enrichment was run or none was found. It is an
-#'   attribute rather than a list element because callers rely on the return value being a bare
-#'   ggplot (\code{print}, \code{wrap_plots}, \code{p$data}). When
-#'   \code{collapse_redundancy = TRUE} two more attributes are attached the same way:
-#'   \code{pathway_clusters}, the \code{pathway_clusters} object, and
-#'   \code{pathway_redundancy_plots}, a list of \code{clusters} (bar plot), \code{network} and
-#'   \code{topics} (named by topic, each with \code{terms} and \code{genes}).
+#' @return A `sat_result` list: `results` (the clusterProfiler \code{enrichResult}, setReadable;
+#'   NULL when no enrichment was run or none was found), `redundancy` (the \code{pathway_clusters}
+#'   object, with \code{collapse_redundancy = TRUE}) and `plots`: `bar` (bar plot, or a no-data
+#'   plot) and `redundancy` (`clusters`, `network`, and `topics/<topic>/{terms, genes}`). Nothing is
+#'   printed; see [show_plots()].
 #'
 #' @export
-pathway_overrepresentation_analysis <- function (significant_genes, all_genes, local_path, minGSSize = 4, maxGSSize = 400, filename = '', group = '', nterms_to_plot = 12, font_size = 10, label_length = 60, wrap_labels = FALSE, collapse_redundancy = FALSE, topics = NULL, redundancy_padj = 0.05, redundancy_min_sim = 0.25, redundancy_resolution = 1, redundancy_seed = 1, redundancy_label_by = 'collection', redundancy_n_clusters = 15, redundancy_max_clusters = 12,  species = getOption("scAnalysisToolkit.species", "mouse"), ...)  {
+pathway_overrepresentation_analysis <- function (significant_genes, all_genes, local_path, minGSSize = 4, maxGSSize = 400, filename = '', group = '', nterms_to_plot = 12, font_size = 10, label_length = 60, wrap_labels = FALSE, collapse_redundancy = FALSE, topics = NULL, redundancy_padj = 0.05, redundancy_min_sim = 0.25, redundancy_resolution = 1, redundancy_seed = 1, redundancy_label_by = 'collection', redundancy_n_clusters = 15, redundancy_max_clusters = 12, redundancy_topic_genes = 25, gene_padj = NULL, species = getOption("scAnalysisToolkit.species", "mouse"), ...)  {
      info <- species_info(species)
      rlang::check_installed(c("clusterProfiler", "enrichplot", "msigdbr", info$orgdb), reason = "to use `pathway_overrepresentation_analysis()`")
 
@@ -84,9 +82,7 @@ pathway_overrepresentation_analysis <- function (significant_genes, all_genes, l
 
      if (length(significant_genes) <= 4) {
           p1 <- create_no_data_plot()
-          return(structure(p1, enrichment_results = enrichment_results,
-                           pathway_clusters = redundancy$clusters,
-                           pathway_redundancy_plots = redundancy$plots))
+          return(.ora_result(p1, enrichment_results, redundancy))
      }
 
      # Convert gene symbols to Entrez IDs
@@ -103,9 +99,7 @@ pathway_overrepresentation_analysis <- function (significant_genes, all_genes, l
 
      if (length(significant_genes_entrez) <= 4) {
           p1 <- create_no_data_plot()
-          return(structure(p1, enrichment_results = enrichment_results,
-                           pathway_clusters = redundancy$clusters,
-                           pathway_redundancy_plots = redundancy$plots))
+          return(.ora_result(p1, enrichment_results, redundancy))
      }
 
      # Create TERM2GENE database from MSigDB pathway collections
@@ -157,7 +151,9 @@ pathway_overrepresentation_analysis <- function (significant_genes, all_genes, l
                seed         = redundancy_seed,
                label_by     = redundancy_label_by,
                n_clusters   = redundancy_n_clusters,
-               max_clusters = redundancy_max_clusters
+               max_clusters = redundancy_max_clusters,
+               topic_genes  = redundancy_topic_genes,
+               gene_padj    = gene_padj
           )
      }
 
@@ -205,9 +201,14 @@ pathway_overrepresentation_analysis <- function (significant_genes, all_genes, l
      } else {
           p1 <- create_no_data_plot()
      }
-     return(structure(p1, enrichment_results = enrichment_results,
-                      pathway_clusters = redundancy$clusters,
-                      pathway_redundancy_plots = redundancy$plots))
+     .ora_result(p1, enrichment_results, redundancy)
+}
+
+# The return of pathway_overrepresentation_analysis(): data at the top, figures under `plots`
+.ora_result <- function(bar, enrichment_results, redundancy) {
+     .as_result(list(results    = enrichment_results,
+                     redundancy = redundancy$clusters,
+                     plots      = list(bar = bar, redundancy = redundancy$plots)))
 }
 
 #' Pathway Gene Set Enrichment Analysis using MSigDB
@@ -227,7 +228,8 @@ pathway_overrepresentation_analysis <- function (significant_genes, all_genes, l
 #'   `org.Hs.eg.db`) and MSigDB collections. Default `getOption("scAnalysisToolkit.species", "mouse")`
 #' @param ... Additional arguments (unused)
 #'
-#' @return Invisible NULL; creates CSV files and PDF plots
+#' @return A `sat_result` list: `results` (the GSEA result) and `plots$dotplot` (NULL when fewer
+#'   than two terms). Nothing is printed; see [show_plots()].
 #'
 #' @details
 #' Uses MSigDB pathway collections: Hallmark (MH), BIOCARTA, REACTOME, WIKIPATHWAYS,
@@ -277,14 +279,16 @@ pathway_GSEA_analysis <- function (results, local_path, group, minGSSize = 5, ma
      gsea_results_table <- as_tibble(gsea_results)
      write.csv(gsea_results_table, here::here(local_path, paste0('Pathway_GSEA_analysis_results.csv')))
 
+     p3 <- NULL
      if (nrow(gsea_results_table) > 1) {
           p3 <- enrichplot::dotplot(gsea_results,
                showCategory=50,
                title = paste0('Pathway GSEA analysis ', group),
                label_format = 60)
-          print(p3)
+          .maybe_print(p3)
           ggsave(plot = p3, filename = paste0('Pathway_GSEA_dotplot.pdf'), width = 10, height = 18, path = local_path)
            }
+     .as_result(list(results = gsea_results, plots = list(dotplot = p3)))
 }
 
 #' Pathway Functional Analysis on Differential Expression Results using MSigDB
@@ -310,22 +314,17 @@ pathway_GSEA_analysis <- function (results, local_path, group, minGSSize = 5, ma
 #'   otherwise resolve to the same directory, and \code{create_analysis_directory} deletes the
 #'   earlier one. Default ''
 #' @param collapse_redundancy Logical; passed to [pathway_overrepresentation_analysis()] to
-#'   additionally collapse the enriched terms into non-redundant gene-overlap clusters. When TRUE,
-#'   nothing is printed and every plot is returned instead. Default FALSE
+#'   additionally collapse the enriched terms into non-redundant gene-overlap clusters; the
+#'   figures come back under `plots$up$redundancy` / `plots$down$redundancy`. Default FALSE
 #' @param ... Additional arguments passed to pathway_overrepresentation_analysis
 #'
-#' @return List with eight elements: plot_up and plot_down (ggplots for genes up in \code{group2}
-#'   and in \code{group1}), results_up and results_down, the corresponding clusterProfiler
-#'   \code{enrichResult} objects (NULL when no enrichment was run or none was found),
-#'   redundancy_up and redundancy_down, the \code{pathway_clusters} objects from
-#'   [collapse_pathway_redundancy()], and redundancy_plots_up and redundancy_plots_down, each a
-#'   list of \code{clusters} (bar plot), \code{network} and \code{topics} (named by topic, each
-#'   with \code{terms} and \code{genes}). The four redundancy elements are NULL unless
-#'   \code{collapse_redundancy = TRUE}. Use \code{as_tibble()} on a results element for the same
-#'   table written to CSV.
-#'
-#'   With \code{collapse_redundancy = TRUE} nothing is printed -- not the over-representation bar
-#'   plots either -- so every figure comes back for the caller to place.
+#' @return A `sat_result` list: `results_up` / `results_down` (clusterProfiler \code{enrichResult}s
+#'   for genes up in \code{group2} / \code{group1}; NULL when nothing was enriched), `redundancy_up`
+#'   / `redundancy_down` (\code{pathway_clusters} objects, with \code{collapse_redundancy = TRUE}),
+#'   `gsea_up` / `gsea_down` (with \code{run_GSEA = TRUE}) and `plots$up` / `plots$down`, each with
+#'   `bar`, `gsea` and `redundancy` (`clusters`, `network`, `topics/<topic>/{terms, genes}`; the topic
+#'   gene plots are coloured by each gene's adjusted p-value). Nothing is printed; see
+#'   [show_plots()] and [report_plots()].
 #'
 #' @details
 #' Uses MSigDB pathway collections: Hallmark (MH), BIOCARTA, REACTOME, WIKIPATHWAYS,
@@ -354,15 +353,12 @@ cluster <- grouping_var
 
       ######################## ORA ########################
 
-      plot_up <- pathway_overrepresentation_analysis(significant_genes, all_genes, local_path, group = group2, collapse_redundancy = collapse_redundancy, ...)
-      # With the redundancy collapse on, nothing is printed: the caller gets every plot back and
-      # decides where it goes, rather than having figures land wherever the call happens to sit.
-      if (!collapse_redundancy) print(plot_up)
+      # Per-gene adjusted p-values colour the topic gene plots of the redundancy collapse
+      gene_padj <- setNames(results$padj, results$genes)
+      ora_up <- pathway_overrepresentation_analysis(significant_genes, all_genes, local_path, group = group2, collapse_redundancy = collapse_redundancy, gene_padj = gene_padj, ...)
 
       #################### GSEA ####################
-     if (run_GSEA) {
-      pathway_GSEA_analysis(results, local_path, group = group2, ...)
-     }
+      gsea_up <- if (run_GSEA) pathway_GSEA_analysis(results, local_path, group = group2, ...)
 
 
 ######################################## DOWN ########################################
@@ -382,24 +378,24 @@ cluster <- grouping_var
 
       ######################## ORA ########################
 
-      plot_down <- pathway_overrepresentation_analysis(significant_genes, all_genes, local_path, group = group1, collapse_redundancy = collapse_redundancy, ...)
-      if (!collapse_redundancy) print(plot_down)
+      ora_down <- pathway_overrepresentation_analysis(significant_genes, all_genes, local_path, group = group1, collapse_redundancy = collapse_redundancy, gene_padj = gene_padj, ...)
 
       #################### GSEA ####################
-      if (run_GSEA) {
-      pathway_GSEA_analysis(results, local_path, group1, ...)
-      }
+      gsea_down <- if (run_GSEA) pathway_GSEA_analysis(results, local_path, group1, ...)
 
-      # Read the attribute here, before anything adds a layer to the plots: `p + theme(...)` returns
-      # a new object and would drop it.
-      return(list(plot_up               = plot_up,
-                  plot_down             = plot_down,
-                  results_up            = attr(plot_up,   'enrichment_results'),
-                  results_down          = attr(plot_down, 'enrichment_results'),
-                  redundancy_up         = attr(plot_up,   'pathway_clusters'),
-                  redundancy_down       = attr(plot_down, 'pathway_clusters'),
-                  redundancy_plots_up   = attr(plot_up,   'pathway_redundancy_plots'),
-                  redundancy_plots_down = attr(plot_down, 'pathway_redundancy_plots')))
+      if (!collapse_redundancy) .maybe_print(ora_up$plots$bar, ora_down$plots$bar)
+
+      direction_plots <- function(ora, gsea) {
+            list(bar = ora$plots$bar, gsea = gsea$plots$dotplot, redundancy = ora$plots$redundancy)
+      }
+      .as_result(list(results_up      = ora_up$results,
+                      results_down    = ora_down$results,
+                      redundancy_up   = ora_up$redundancy,
+                      redundancy_down = ora_down$redundancy,
+                      gsea_up         = gsea_up$results,
+                      gsea_down       = gsea_down$results,
+                      plots           = list(up   = direction_plots(ora_up, gsea_up),
+                                             down = direction_plots(ora_down, gsea_down))))
 }
 
 #' Pathway Functional Analysis for Cluster Identification using MSigDB
@@ -425,7 +421,9 @@ cluster <- grouping_var
 #' @param ... Additional arguments passed to pathway_overrepresentation_analysis_multiple_lists
 #'   or pathway_overrepresentation_analysis (e.g., minGSSize, maxGSSize, nterms_to_plot)
 #'
-#' @return ggplot or patchwork object; enriched pathways across clusters
+#' @return A `sat_result` list. Default: the [pathway_overrepresentation_analysis_multiple_lists()]
+#'   result (`results`, `plots$dotplot`). With \code{per_cluster = TRUE}: `results` (one
+#'   \code{enrichResult} per cluster) and `plots$clusters` (the combined patchwork).
 #'
 #' @details
 #' This function:
@@ -457,7 +455,7 @@ pathway_functional_analysis_cluster_identification <- function (scRNAseq, result
                 factor(.data$cluster)
             })
 
-        plot_list <- list()
+        ora_list <- list()
         for (cl in levels(results$cluster)) {
             name <- paste0('Cluster_', cl)
             local_path_cluster <- create_analysis_directory(here::here(local_path, name))
@@ -469,7 +467,7 @@ pathway_functional_analysis_cluster_identification <- function (scRNAseq, result
                 pull("gene") |>
                 unique()
 
-            plot_list[[cl]] <- pathway_overrepresentation_analysis(
+            ora_list[[cl]] <- pathway_overrepresentation_analysis(
                 significant_genes = significant_results_cluster,
                 all_genes = all_genes,
                 local_path = local_path_cluster,
@@ -480,7 +478,8 @@ pathway_functional_analysis_cluster_identification <- function (scRNAseq, result
         }
 
         # Filter out NULL entries from clusters with too few genes
-        plot_list <- purrr::compact(plot_list)
+        ora_list <- purrr::compact(ora_list)
+        plot_list <- map(ora_list, \(ora) ora$plots$bar)
 
         if (length(plot_list) == 0) {
             plots <- create_no_data_plot()
@@ -493,8 +492,9 @@ pathway_functional_analysis_cluster_identification <- function (scRNAseq, result
                       axis.title.x = element_text(size = 8),
                       axis.title.y = element_text(size = 8))
         }
-        print(plots)
-        return(plots)
+        .maybe_print(plots)
+        return(.as_result(list(results = map(ora_list, \(ora) ora$results),
+                               plots = list(clusters = plots))))
     }
 
     # Default behavior: run all clusters simultaneously with compareCluster
@@ -512,9 +512,7 @@ pathway_functional_analysis_cluster_identification <- function (scRNAseq, result
         as.list() |>
         map(~ .x[!is.na(.x)])
 
-    overrepresentation_results <- pathway_overrepresentation_analysis_multiple_lists(gene_lists, all_genes = all_genes, local_path = local_path, grouping_var = 'Clusters', ...)
-
-    return(overrepresentation_results$plot)
+    pathway_overrepresentation_analysis_multiple_lists(gene_lists, all_genes = all_genes, local_path = local_path, grouping_var = 'Clusters', ...)
 }
 
 #' Pathway Overrepresentation Analysis for Multiple Gene Lists using MSigDB
@@ -538,7 +536,7 @@ pathway_functional_analysis_cluster_identification <- function (scRNAseq, result
 #'   `org.Hs.eg.db`) and MSigDB collections. Default `getOption("scAnalysisToolkit.species", "mouse")`
 #' @param ... Additional arguments (unused)
 #'
-#' @return List with two elements: plot (ggplot object) and results (enrichment results)
+#' @return A `sat_result` list: `results` (enrichment results, or NULL) and `plots$dotplot`
 #'
 #' @details
 #' Uses MSigDB pathway collections: Hallmark (MH), BIOCARTA, REACTOME, WIKIPATHWAYS,
@@ -594,9 +592,7 @@ pathway_overrepresentation_analysis_multiple_lists <- function (gene_list, all_g
 
      if (is.null(enrichment_results) || nrow(as.data.frame(enrichment_results)) == 0) {
           message("No significant enrichment results found.")
-          p1 <- create_no_data_plot()
-          print(p1)
-          return(list(plot = p1, results = NULL))
+          return(.as_result(list(results = NULL, plots = list(dotplot = create_no_data_plot()))))
      }
 
      # Convert the geneID column from Entrez IDs back to gene symbols so the
@@ -626,7 +622,6 @@ pathway_overrepresentation_analysis_multiple_lists <- function (gene_list, all_g
           ggsave(plot = p1, filename = paste0(filename, 'Pathway_overrepresentation_analysis_dotplot.pdf'), width = 10, height = 18, path = local_path)
      } else {
           p1 <- create_no_data_plot()
-          print(p1)
      }
-     return(list(plot = p1, results = enrichment_results))
+     .as_result(list(results = enrichment_results, plots = list(dotplot = p1)))
 }

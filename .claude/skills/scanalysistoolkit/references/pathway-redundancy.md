@@ -30,19 +30,22 @@ de <- pseudobulk(seurat, comparison = 'Samples', group1 = 'WT', group2 = 'KO',
                  collapse_redundancy = TRUE, topics = c('lipid', 'immune'))
 ```
 
-⚠️ **In that mode nothing is printed** — not even the plain over-representation bar plots. Every
-figure comes back for you to place:
+Nothing is printed (true of every wrapper since 0.14.0). The data is on `$enrichment`, the figures
+under `$plots$enrichment`:
 
 ```r
-de$enrichment$plot_up                            # over-representation bar plot
-de$enrichment$plot_down
-de$enrichment$results_up                         # enrichResult, or NULL
-de$enrichment$redundancy_up                      # pathway_clusters object, or NULL
-de$enrichment$redundancy_plots_up$clusters       # ggplot
-de$enrichment$redundancy_plots_up$network        # ggplot, or plotly widget
-de$enrichment$redundancy_plots_up$topics$lipid$terms
-de$enrichment$redundancy_plots_up$topics$lipid$genes
+de$enrichment$results_up                              # enrichResult, or NULL
+de$enrichment$redundancy_up                           # pathway_clusters object, or NULL
+de$plots$enrichment$up$bar                            # over-representation bar plot
+de$plots$enrichment$up$redundancy$clusters            # ggplot
+de$plots$enrichment$up$redundancy$network             # static ggplot
+de$plots$enrichment$up$redundancy$topics$lipid$terms
+de$plots$enrichment$up$redundancy$topics$lipid$genes  # coloured by each gene's padj
 ```
+
+The static network carries its `pathway_clusters` object as an attribute, so
+`show_plots(de, 'enrichment/up/redundancy/network', interactive = TRUE)` and `report_plots()` redraw
+it as the plotly widget. The topic gene plots show `redundancy_topic_genes` genes (default 25).
 
 A topic that matched nothing in a direction is simply absent from `$topics` (with a warning), and no
 file is written for it.
@@ -163,8 +166,7 @@ rather than unioning the two vocabularies.
 
 ## Worked example: placing the plots yourself
 
-The one pattern worth spelling out, because `collapse_redundancy = TRUE` inverts the usual
-print-as-side-effect behaviour and a mental model built on the other wrappers will be wrong.
+The one pattern worth spelling out: nothing prints, so every figure is chosen explicitly.
 
 ```r
 de <- pseudobulk(seurat_subset, comparison = 'Samples', group1 = 'WT', group2 = 'KO',
@@ -172,18 +174,19 @@ de <- pseudobulk(seurat_subset, comparison = 'Samples', group1 = 'WT', group2 = 
                  run_pathway_enrichment = TRUE,
                  collapse_redundancy = TRUE, topics = 'lipid')
 
-# nothing has been printed at this point beyond the scatter and volcano
+# nothing has been printed at this point
 
 up <- de$enrichment$redundancy_up          # NULL if fewer than 2 terms survived
 if (!is.null(up)) {
   print(up)                                # S3 summary: n clusters, top 5
-  print(de$enrichment$plot_up)             # plain over-representation bar plot
-  print(de$enrichment$redundancy_plots_up$clusters)
-  print(de$enrichment$redundancy_plots_up$topics$lipid$genes)
-
-  # the network is a plotly widget when interactive - give it its own chunk
-  de$enrichment$redundancy_plots_up$network
+  show_plots(de, c('enrichment/up/bar', 'enrichment/up/redundancy/clusters',
+                   'enrichment/up/redundancy/topics/lipid/genes'))
 }
+```
+
+```r
+# the interactive network: its own chunk, as the chunk's value
+show_plots(de, 'enrichment/up/redundancy/network', interactive = TRUE)
 ```
 
 To go back to the underlying terms of a topic:

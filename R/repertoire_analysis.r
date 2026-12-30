@@ -32,7 +32,7 @@ plot_clonal_repertoire <- function(seurat, group_name, figures_path, viridis_opt
   repertoire2 <- repertoire |> arrange(.data$cloneSize)
   clone_sizes <- unique(repertoire2$cloneSize[!is.na(repertoire$cloneSize)]) |> as.character()
   n_colors <- length(clone_sizes)
-  viridis_colors <- viridis::viridis(n = n_colors, option = viridis_option, direction = 1)
+  viridis_colors <- viridisLite::viridis(n = n_colors, option = viridis_option, direction = 1)
   print(clone_sizes)
 
   # Create color mapping
@@ -99,7 +99,7 @@ return(plot)
 #' @export
 calculate_D50 <- function (seurat, cell_grouping_var, replicate_var, replicate_group_var = NULL, results_path, figures_path, tables_path, colors  = NULL) {
 
-    rlang::check_installed("scRepertoire", reason = "to use `calculate_D50()`")
+    rlang::check_installed(c("scRepertoire", "ggbeeswarm"), reason = "to use `calculate_D50()`")
 
     #Extracting TCR data for clusters of interest
     Idents(seurat) <- englue("{{cell_grouping_var}}")
@@ -184,7 +184,7 @@ calculate_D50 <- function (seurat, cell_grouping_var, replicate_var, replicate_g
 
     # Plot: x axis is {{replicate_var}}, show only dots (no columns)
     plot1 <- ggplot(results_long, aes(x = {{replicate_group_var}}, y = .data$D50, color = {{replicate_group_var}})) +
-        geom_quasirandom(size = 1.5) +
+        ggbeeswarm::geom_quasirandom(size = 1.5) +
         stat_summary(fun = mean, geom = "bar", position = position_dodge(width = 0.7), width = 0.5, aes(fill = {{replicate_group_var}}, alpha = 0.5)) +
         stat_summary(fun.data = mean_se, fun.args = list(mult = 1),
             geom = "errorbar", width = 0.2, position = position_dodge(width = 0.7)) +

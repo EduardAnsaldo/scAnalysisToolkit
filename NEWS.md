@@ -1,3 +1,16 @@
+# scAnalysisToolkit (development version)
+
+* A smaller default install. Pathway enrichment, TCR repertoire plots and scATAC support now need
+  extra packages, installed separately. The README lists each group's install command, and each
+  function names any package it is missing when called. Pathway enrichment needs clusterProfiler,
+  enrichplot, msigdbr and org.Mm.eg.db, plus readxl for Metascape. `calculate_D50()` needs
+  ggbeeswarm, and the circos/chord functions need circlize.
+
+* `plot_dorc_genes()` now says FigR is missing instead of failing with "there is no package called".
+
+* `perform_seurat_clustering()` returns `resolution_plot` as a patchwork object instead of a
+  gtable. It is still drawn when the function runs.
+
 # scAnalysisToolkit 0.12.1
 
 * `extract_cell_counts()` now counts a cell type absent from a sample as 0% instead of dropping

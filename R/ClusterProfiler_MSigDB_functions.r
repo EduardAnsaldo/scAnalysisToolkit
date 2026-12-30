@@ -71,6 +71,7 @@
 #'
 #' @export
 pathway_overrepresentation_analysis <- function (significant_genes, all_genes, local_path, minGSSize = 4, maxGSSize = 400, filename = '', group = '', nterms_to_plot = 12, font_size = 10, label_length = 60, wrap_labels = FALSE, collapse_redundancy = FALSE, topics = NULL, redundancy_padj = 0.05, redundancy_min_sim = 0.25, redundancy_resolution = 1, redundancy_seed = 1, redundancy_label_by = 'collection', redundancy_n_clusters = 15, redundancy_max_clusters = 12,  ...)  {
+     rlang::check_installed(c("clusterProfiler", "enrichplot", "msigdbr", "org.Mm.eg.db"), reason = "to use `pathway_overrepresentation_analysis()`")
 
      set_enrichment_color_scale()
 
@@ -229,6 +230,7 @@ pathway_overrepresentation_analysis <- function (significant_genes, all_genes, l
 #'
 #' @export
 pathway_GSEA_analysis <- function (results, local_path, group, minGSSize = 5, maxGSSize = 500, pvalueCutoff = 0.05, ...) {
+     rlang::check_installed(c("clusterProfiler", "enrichplot", "msigdbr", "org.Mm.eg.db"), reason = "to use `pathway_GSEA_analysis()`")
 
      set_enrichment_color_scale()
 
@@ -537,6 +539,7 @@ pathway_functional_analysis_cluster_identification <- function (scRNAseq, result
 #'
 #' @export
 pathway_overrepresentation_analysis_multiple_lists <- function (gene_list, all_genes, local_path, minGSSize = 5, maxGSSize = 400, filename = '', nterms_to_plot = 5, font_size = 8, grouping_var = '', wrap_length = 60, ...)  {
+     rlang::check_installed(c("clusterProfiler", "enrichplot", "msigdbr", "org.Mm.eg.db"), reason = "to use `pathway_overrepresentation_analysis_multiple_lists()`")
 
      set_enrichment_color_scale()
 

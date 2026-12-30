@@ -123,7 +123,7 @@ under (`<path>/figures/`, `<path>/gene_lists/`). `figures_path`, `tables_path`, 
 `local_path` and `local_figures_path` are **leaf** directories written into directly — and most are
 **not created for you**. Three incompatible joining conventions coexist; see `contracts.md`.
 
-**Everything is mouse except Metascape.** `org.Mm.eg.db` is a hard Import, the internal gene
+**Everything is mouse except Metascape.** The clusterProfiler wrappers hard-code `org.Mm.eg.db` (now a Suggests), the internal gene
 `annotations` table is mouse, and the genome defaults are `mm10` / `GRCm39`. The Metascape family
 shells out to a local install hard-coded to human tax id 9606.
 

@@ -163,7 +163,7 @@ collapse_pathway_redundancy <- function(x, padj = 0.05, min_sim = 0.25, resoluti
     enrichment_table <- if (inherits(x, 'enrichResult') || inherits(x, 'gseaResult')) {
         as.data.frame(x)
     } else if (is.character(x) && length(x) == 1) {
-        readr::read_csv(x, show_col_types = FALSE, name_repair = 'minimal')
+        read.csv(x, check.names = FALSE)
     } else {
         as.data.frame(x)
     }
@@ -423,8 +423,8 @@ write_pathway_clusters <- function(res, file) {
             genes         = map_chr(.data$genes, paste, collapse = '/')
         ) |>
         arrange(.data$rank, .data$p.adjust) |>
-        readr::write_csv(file)
-    readr::write_csv(res$clusters, sub('\\.csv$', '_summary.csv', file))
+        write.csv(file, row.names = FALSE)
+    write.csv(res$clusters, sub('\\.csv$', '_summary.csv', file), row.names = FALSE)
     invisible(res)
 }
 
@@ -653,7 +653,7 @@ plot_pathway_cluster_map <- function(res, max_clusters = 12, title = res$params$
 #' @export
 plot_pathway_overlap <- function(res, title = res$params$name, min_label = 3) {
 
-    rlang::check_installed('ComplexHeatmap', reason = 'to draw the pathway overlap heatmap.')
+    rlang::check_installed(c('ComplexHeatmap', 'circlize'), reason = 'to draw the pathway overlap heatmap.')
     if (pathway_clusters_is_empty(res)) {
         return(create_no_data_plot())
     }

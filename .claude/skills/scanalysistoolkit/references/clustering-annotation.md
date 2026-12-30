@@ -23,7 +23,7 @@ perform_seurat_clustering(seurat, npcs = 100, dimensions = 30, k_param = 20,
 SCTransform → PCA → UMAP → `FindNeighbors` → `FindClusters` at every resolution. Use this rather than
 hand-rolling normalisation.
 
-**Returns a 7-element list:** `seurat`, `resolution_plot` (a `gtable`), `detailed_plots` (`NULL`, or
+**Returns a 7-element list:** `seurat`, `resolution_plot` (a patchwork object; a `gtable` in 0.12.x and earlier), `detailed_plots` (`NULL`, or
 a list of `cluster_plot`, `group_split_plot`, `groups_plot`), `dimensions`, `resolutions`,
 `selected_resolution`, `cell_cycle_plot`.
 
@@ -63,8 +63,8 @@ when `selected_resolution` is supplied.
   `!is.null()`. Passing `FALSE` enters the branch and stops with *"keep_values must be provided"*.
 - `quiet_vdj = TRUE` drops variable features matching the **unanchored** pattern
   `"Igh|Igl|Igk|Tra|Trb|Trd|Trg"`, so it also removes genes like `Trap1` and `Trak2`.
-- `gridExtra::grid.arrange()` draws immediately as a side effect as well as returning the gtable, so
-  the resolution grid appears even if you discard it.
+- The resolution grid is printed as a side effect as well as returned, so it appears even if you
+  discard it.
 
 ## `process_multimodal_seurat()`
 

@@ -284,7 +284,7 @@ run_figr_analysis <- function(seurat,
                  dorc_k_pct = 0.03,
                  n_bg = 100) {
 
-  rlang::check_installed(c("FigR", "Signac", "GenomeInfoDb", "GenomicRanges", "S4Vectors", "SummarizedExperiment", "SingleCellExperiment"), reason = "to use `run_figr_analysis()`")
+  rlang::check_installed(c("FigR", "Signac", "GenomeInfoDb", "GenomicRanges", "S4Vectors", "SummarizedExperiment", "SingleCellExperiment"), reason = "to use `run_figr_analysis()`. FigR is GitHub-only: pak::pak(\"buenrostrolab/FigR\")")
   
   # Step 1: Filter to standard chromosomes
   message("Filtering to standard chromosomes...")
@@ -444,7 +444,8 @@ run_figr_analysis <- function(seurat,
 plot_dorc_genes <- function(results, 
               genes = NULL, 
               umap_reduction = "UMAP.WNN") {
-  
+  rlang::check_installed(c("FigR", "SingleCellExperiment"), reason = "to use `plot_dorc_genes()`. FigR is GitHub-only: pak::pak(\"buenrostrolab/FigR\")")
+
   # Get UMAP coordinates
   umap.d <- SingleCellExperiment::reducedDims(results$ATAC_se)[[umap_reduction]] |> as.data.frame()
   
@@ -510,7 +511,7 @@ analyze_figr_results <- function(figR.d,
                   umap_reduction = "umap.atac",
                   species = "Mus musculus") {
 
-  rlang::check_installed(c("ggrastr", "Signac", "FigR", "BuenColors"), reason = "to use `analyze_figr_results()`")
+  rlang::check_installed(c("ggrastr", "Signac", "FigR", "BuenColors"), reason = "to use `analyze_figr_results()`. FigR and BuenColors are GitHub-only: pak::pak(c(\"buenrostrolab/FigR\", \"caleblareau/BuenColors\"))")
 
   # Create output directory if it doesn't exist
   if (!dir.exists(output_dir)) {
@@ -812,7 +813,7 @@ plotfigRHeatmap_EA <- function(figR.d,
                  ... # Additional params passed to ComplexHeatmap
 ){
 
-  rlang::check_installed(c("ComplexHeatmap", "BuenColors"), reason = "to use `plotfigRHeatmap_EA()`")
+  rlang::check_installed(c("ComplexHeatmap", "BuenColors", "circlize"), reason = "to use `plotfigRHeatmap_EA()`. BuenColors is GitHub-only: pak::pak(\"caleblareau/BuenColors\")")
 
   message("Using absolute score cut-off of: ",score.cut," ..\n")
   
@@ -837,7 +838,8 @@ plotfigRHeatmap_EA <- function(figR.d,
 
 
   net.d <- figR.d %>% dplyr::filter(.data$DORC %in% DORCsToKeep & .data$Motif %in% TFsToKeep) %>%
-  reshape2::dcast(DORC ~ Motif) %>%
+  dplyr::arrange(.data$DORC) %>%
+  tidyr::pivot_wider(id_cols = "DORC", names_from = "Motif", values_from = "Score", names_sort = TRUE) %>%
   tibble::column_to_rownames("DORC") %>% as.matrix()
   
   message("Plotting ",nrow(net.d)," DORCs x ",ncol(net.d), "TFs\n")
@@ -918,7 +920,7 @@ plotfigRHeatmap_EA <- function(figR.d,
 #' @export
 compare_DORC_scores_pairwise <- function(seurat, dorcMat.s, RNAmat.s, umap.d, cluster_id, other_cluster_id, figures_path, identities='seurat_clusters_atac', topn=9,  cluster = NULL, ...) {
   
-  rlang::check_installed("FigR", reason = "to use `compare_DORC_scores_pairwise()`")
+  rlang::check_installed("FigR", reason = "to use `compare_DORC_scores_pairwise()`. FigR is GitHub-only: pak::pak(\"buenrostrolab/FigR\")")
 
   # Set the default assay to  DORCs  for motif activity analysis
   # and update cell identities to the specified metadata column

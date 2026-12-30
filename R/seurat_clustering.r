@@ -275,7 +275,8 @@ perform_seurat_clustering <- function(
         })
 
     # Arrange plots in grid
-    resolution_plot <- gridExtra::grid.arrange(grobs = p)
+    resolution_plot <- wrap_plots(p)
+    print(resolution_plot)
 
     # If a specific resolution is selected, generate detailed plots
     detailed_plots <- NULL

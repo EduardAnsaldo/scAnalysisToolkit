@@ -48,6 +48,27 @@ You can install the development version of scAnalysisToolkit from
 pak::pak("EduardAnsaldo/scAnalysisToolkit")
 ```
 
+This covers the core scRNA-seq workflow: clustering, annotation,
+differential expression and plotting. Some feature groups have optional
+packages that are not installed by default. Each function names what it
+is missing when called, or you can install a whole group up front:
+
+``` r
+# Pathway enrichment (the ClusterProfiler GO and MSigDB functions; Metascape needs readxl)
+pak::pak(c("clusterProfiler", "enrichplot", "msigdbr", "org.Mm.eg.db", "readxl"))
+
+# TCR repertoire (D50, clonotype circos and V-J chord diagrams)
+pak::pak(c("scRepertoire", "circlize", "ggbeeswarm", "packcircles"))
+
+# scATAC / multiome (differential accessibility, motifs, coverage tracks, FigR networks)
+pak::pak(c(
+  "Signac", "GenomicRanges", "GenomeInfoDb", "IRanges", "S4Vectors",
+  "SingleCellExperiment", "fastmatch", "TFBSTools", "JASPAR2024", "RSQLite",
+  "ggrastr", "ComplexHeatmap",
+  "buenrostrolab/FigR", "caleblareau/BuenColors"  # GitHub-only
+))
+```
+
 ## Usage
 
 Section in construction…

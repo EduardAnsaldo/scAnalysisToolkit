@@ -19,6 +19,7 @@
 #'
 #' @export
 Metascape_overrepresentation_analysis <- function (significant_genes_FC_ordered, local_path, group, grouping_var, nterms_to_plot_metascape = 12 , filename = '', ...) {
+    rlang::check_installed("readxl", reason = "to use `Metascape_overrepresentation_analysis()`")
 
 #     # Create local folder
 #     local_path <- here::here(local_path, 'Metascape_overrepresentation_analysis')

@@ -44,7 +44,7 @@ run_cellchat_analysis <- function(seurat,
            output_file = NULL) {
 
   # Check for required packages
-  rlang::check_installed("CellChat", reason = "to use `run_cellchat_analysis()`")
+  rlang::check_installed(c("CellChat", "future"), reason = "to use `run_cellchat_analysis()`")
 
   # Part I: Setup and preprocessing
   message("Starting CellChat analysis...")
@@ -417,12 +417,8 @@ netVisual_bubble_pathways <- function(
 
   # ---- 4. Reshape 3-D array to long data frame ------------------------------
   # columns: source, target, pathway, prob
-  df <- reshape2::melt(
-    prob3d,
-    varnames   = c("source", "target", "pathway"),
-    value.name = "prob",
-    as.is      = TRUE
-  )
+  names(dimnames(prob3d)) <- c("source", "target", "pathway")
+  df <- as.data.frame.table(prob3d, responseName = "prob", stringsAsFactors = FALSE)
 
   # ---- 5. Filter by source / target -----------------------------------------
   df <- df[df$source %in% sources_use & df$target %in% targets_use, , drop = FALSE]

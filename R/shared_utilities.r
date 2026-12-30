@@ -55,7 +55,7 @@ create_no_data_plot <- function(label = 'N/A', text_size = 24) {
 #'
 #' @export
 set_enrichment_color_scale <- function() {
-    color_scale <- viridis::viridis(n = 4, direction = -1)
+    color_scale <- viridisLite::viridis(n = 4, direction = -1)
     options(enrichplot.colours = color_scale)
 }
 

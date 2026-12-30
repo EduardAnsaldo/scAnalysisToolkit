@@ -87,7 +87,7 @@ diff_motifs <- compare_motive_activity_pairwise(
   seurat = my_seurat,
   cluster_id = 1,
   other_cluster_id = 2,
-  sequential_palette = viridis::viridis(100)
+  sequential_palette = viridisLite::viridis(100)
 )
 }
 

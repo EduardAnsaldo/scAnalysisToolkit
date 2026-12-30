@@ -231,7 +231,7 @@ overlap_circos_and_tables <- function(
         "skyblue", "darkorange", "wheat", "darkolivegreen", "orchid",
         "seagreen", "gold", "lavenderblush", "tomato")
 ) {
-    rlang::check_installed("scRepertoire", reason = "to use `overlap_circos_and_tables()`")
+    rlang::check_installed(c("scRepertoire", "circlize"), reason = "to use `overlap_circos_and_tables()`")
 
     Mode <- function(x) {
         ux <- unique(x)
@@ -258,7 +258,7 @@ overlap_circos_and_tables <- function(
         mutate(clonotype = paste0('clonotype ', as.character(row_number())))
     
     if (write_table) {
-        readr::write_csv(clonotype_data, file = here::here(tables_path, 'TCR_data_per_group.csv'))
+        write.csv(clonotype_data, here::here(tables_path, 'TCR_data_per_group.csv'), row.names = FALSE)
     }
     
     group_levels <- levels(pull(seurat@meta.data, grouping_variable))
@@ -409,7 +409,7 @@ create_V_J_chord_diagram <- function(trbv_j_table,
                                         cex = 0.7,
                                         major_ticks = 10) {
 
-    rlang::check_installed("scRepertoire", reason = "to use `create_V_J_chord_diagram()`")
+    rlang::check_installed(c("scRepertoire", "circlize"), reason = "to use `create_V_J_chord_diagram()`")
 
     chain_pair <- paste0(chain_a, '_', chain_b)
 
@@ -432,7 +432,7 @@ create_V_J_chord_diagram <- function(trbv_j_table,
     grid_colors <- c(trbv_colors, trbj_colors)
 
     # Create color function for links
-    colored_function <- colorRamp2::colorRamp2(range(trbv_j_processed$interaction), hcl_palette = link_palette, reverse = TRUE)
+    colored_function <- circlize::colorRamp2(range(trbv_j_processed$interaction), hcl_palette = link_palette, reverse = TRUE)
     
     # Save to PDF
     grDevices::pdf(file = here::here(figures_path, paste0(chain_pair, '_chord_diagram_', group_name, '.pdf')))

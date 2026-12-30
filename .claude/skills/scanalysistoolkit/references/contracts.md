@@ -219,13 +219,17 @@ point of use.
 |---|---|
 | `annotate_seurat_with_SingleR_Eduard` | `SingleR`, `celldex` |
 | `annotate_seurat_with_LLM` | `httr2 (>= 1.0.0)`, `jsonlite`; `keyring` soft-checked |
-| `run_cellchat_analysis` | `CellChat` |
+| `run_cellchat_analysis` | `CellChat`, `future` |
 | `plot_clonal_repertoire` | `packcircles` |
-| `calculate_D50`, `overlap_circos_and_tables`, `create_V_J_chord_diagram` | `scRepertoire` |
+| `calculate_D50` | `scRepertoire`, `ggbeeswarm` |
+| `overlap_circos_and_tables`, `create_V_J_chord_diagram` | `scRepertoire`, `circlize` |
 | `pseudobulk(_de)` with `shrink_LFC = TRUE` | `apeglm` (no contrast) or `ashr` (with a contrast) |
+| `GO_overrepresentation_analysis(_multiple_lists)`, `GO_GSEA_analysis` | `clusterProfiler`, `enrichplot`, `org.Mm.eg.db` |
+| `pathway_overrepresentation_analysis(_multiple_lists)`, `pathway_GSEA_analysis` | `clusterProfiler`, `enrichplot`, `msigdbr`, `org.Mm.eg.db` |
+| `Metascape_overrepresentation_analysis` | `readxl` |
 | `collapse_pathway_redundancy` | `igraph` |
 | `plot_pathway_cluster_map` | `igraph`; **plus `plotly`** when `interactive = TRUE` |
-| `plot_pathway_overlap` | `ComplexHeatmap` |
+| `plot_pathway_overlap` | `ComplexHeatmap`, `circlize` |
 | `top_peaks_per_cluster`, `run_differential_accessibility_FindMarkers`, `find_enriched_motifs`, `process_multimodal_seurat` | `Signac` |
 | `CoveragePlot_custom`, `create_tracks_patchwork(2)` | `Signac`, `GenomicRanges` |
 | `AnnotationPlot_custom` | `Signac`, `GenomicRanges`, `GenomeInfoDb`, `IRanges`, `fastmatch` |
@@ -233,13 +237,21 @@ point of use.
 | `gene_to_jaspar`, `ID_to_symbol` | `JASPAR2024`, `RSQLite`, `TFBSTools` |
 | `compare_motive_activity_pairwise` | `JASPAR2024`, `RSQLite`, `TFBSTools`, `Signac` |
 | `analyze_figr_results` | `ggrastr`, `Signac`, `FigR`, `BuenColors` (+ `ComplexHeatmap` via `plotfigRHeatmap_EA`) |
-| `plotfigRHeatmap_EA` | `ComplexHeatmap`, `BuenColors` |
+| `plotfigRHeatmap_EA` | `ComplexHeatmap`, `BuenColors`, `circlize` |
 | `compare_DORC_scores_pairwise` | `FigR` |
+| `plot_dorc_genes` | `FigR`, `SingleCellExperiment` |
+
+`FigR` and `BuenColors` are GitHub-only (`buenrostrolab/FigR`, `caleblareau/BuenColors`), so
+`check_installed()`'s install prompt cannot fetch them. The guards print the `pak::pak()` command.
 
 **Needing nothing extra:** `perform_seurat_clustering`, `extract_cell_counts`,
 `top_genes_per_cluster`, `plot_pathways_heatmap(2)`, `plotfigRHeatmap_EA_gg`, `plot_chromvar_heatmap`,
 `plot_dorcs_heatmap`, `plot_pseudotime_heatmap`, `apply_integer_breaks`, `netVisual_bubble_pathways`,
-`run_cnmf_results`, and the whole DE and enrichment path apart from the entries above.
+`run_cnmf_results`, and the whole DE path apart from the entries above.
+
+The enrichment wrappers are reached through `run_pathway_enrichment` in the DE wrappers and
+`run_cnmf_results`. It defaults to `NULL`, so default pipelines never need the pathway packages:
+`'ClusterProfiler'` pulls in the clusterProfiler row above, and `'Metascape'` needs `readxl`.
 
 ### Anomalies worth knowing
 

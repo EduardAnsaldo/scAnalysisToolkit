@@ -31,6 +31,7 @@
 #'
 #' @export
 GO_overrepresentation_analysis <- function (significant_genes, all_genes, local_path, ontology = 'ALL', minGSSize = 5, maxGSSize = 400, filename = '', group = '', drop_levels = F, levels_to_drop = c(), simplify_function = min, simplify_by = 'p.adjust', simplify_terms = T, run_network = F, network_n_terms = 100, nterms_to_plot = 50, font_size = 8,  ...)  {
+     rlang::check_installed(c("clusterProfiler", "enrichplot", "org.Mm.eg.db"), reason = "to use `GO_overrepresentation_analysis()`")
 
      set_enrichment_color_scale()
 
@@ -43,7 +44,7 @@ GO_overrepresentation_analysis <- function (significant_genes, all_genes, local_
      enrichment_results <- clusterProfiler::enrichGO(gene = significant_genes,
                     universe = all_genes,
                     keyType = "SYMBOL",
-                    OrgDb = org.Mm.eg.db,
+                    OrgDb = "org.Mm.eg.db",
                     ont = ontology,
                     pAdjustMethod = "BH",
                     minGSSize    = minGSSize,
@@ -117,6 +118,7 @@ GO_overrepresentation_analysis <- function (significant_genes, all_genes, local_
 #'
 #' @export
 GO_GSEA_analysis <- function (results, local_path, ontology = 'ALL', group, minGSSize = 5, maxGSSize = 500, pvalueCutoff = 0.05, ...) {
+     rlang::check_installed(c("clusterProfiler", "enrichplot", "org.Mm.eg.db"), reason = "to use `GO_GSEA_analysis()`")
 
      set_enrichment_color_scale()
 
@@ -126,7 +128,7 @@ GO_GSEA_analysis <- function (results, local_path, ontology = 'ALL', group, minG
      names(fold_changes) <- results |> arrange(.data$padj, desc(.data$log2FoldChange)) |> pull("genes")
 
      gsea_results <- clusterProfiler::gseGO(geneList     = fold_changes,
-               OrgDb        = org.Mm.eg.db,
+               OrgDb        = "org.Mm.eg.db",
                ont          = ontology,
                keyType = "SYMBOL",
                minGSSize    = minGSSize,
@@ -327,6 +329,7 @@ GO_functional_analysis_cluster_identification <- function (scRNAseq, results, pa
 #'
 #' @export
 GO_overrepresentation_analysis_multiple_lists <- function (gene_list, all_genes, local_path, ontology = 'ALL', minGSSize = 5, maxGSSize = 400, filename = '',  drop_levels = F, levels_to_drop = c(), simplify_function = min, simplify_by = 'p.adjust', simplify_terms = F, run_network = F, network_n_terms = 100, nterms_to_plot = 5, font_size = 8, grouping_var = '', ...)  {
+     rlang::check_installed(c("clusterProfiler", "enrichplot", "org.Mm.eg.db"), reason = "to use `GO_overrepresentation_analysis_multiple_lists()`")
 
      set_enrichment_color_scale()
 
@@ -335,7 +338,7 @@ GO_overrepresentation_analysis_multiple_lists <- function (gene_list, all_genes,
           fun = "enrichGO",
           universe = all_genes,
           keyType = "SYMBOL",
-          OrgDb = org.Mm.eg.db,
+          OrgDb = "org.Mm.eg.db",
           ont = ontology,
           pAdjustMethod = "BH",
           minGSSize    = minGSSize,

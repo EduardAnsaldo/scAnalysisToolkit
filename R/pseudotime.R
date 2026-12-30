@@ -107,8 +107,9 @@ plot_pseudotime_heatmap <- function(seurat_obj,
   # ---- helper: centered rolling mean ---------------------------------------
   roll_mean <- function(x, w) {
     sm <- stats::filter(x, rep(1 / w, w), sides = 2) |> as.numeric()
-    sm |> zoo::na.locf(na.rm = FALSE) |>
-          zoo::na.locf(fromLast = TRUE, na.rm = FALSE)
+    tibble::tibble(sm = sm) |>
+      tidyr::fill("sm", .direction = "downup") |>
+      dplyr::pull("sm")
   }
 
   # ---- 4. Optional smoothing along pseudotime ------------------------------

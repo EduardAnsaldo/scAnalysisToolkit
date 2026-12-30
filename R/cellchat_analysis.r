@@ -5,7 +5,8 @@
 #'
 #' @param seurat A Seurat object with cell type annotations
 #' @param group_by Character string specifying the metadata column for cell grouping
-#' @param species Character string, either "mouse" or "human"
+#' @param species Character string, either "mouse" or "human". Default
+#'   `getOption("scAnalysisToolkit.species", "mouse")`
 #' @param smooth_data Logical, whether to smooth data using PPI networkw
 #' @param subset_cell_groups Character vector of cell groups to subset, or NULL for all
 #' @param subset_db Character string to filter database interactions, or NULL for all.
@@ -28,7 +29,7 @@
 #' @export
 run_cellchat_analysis <- function(seurat,
            group_by = "major_cell_types",
-           species = "mouse",
+           species = getOption("scAnalysisToolkit.species", "mouse"),
            smooth_data = FALSE,
            subset_cell_groups = NULL,
            subset_db = NULL,

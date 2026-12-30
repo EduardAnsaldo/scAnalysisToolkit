@@ -1,3 +1,10 @@
+#' @section Species:
+#' The scRNA-seq functions support mouse (the default) and human data. Set
+#' `options(scAnalysisToolkit.species = "human")` once per analysis, or pass `species` to an
+#' individual call. The species selects the GO/MSigDB databases (`org.Mm.eg.db` / `org.Hs.eg.db`),
+#' the gene-description table, the sex-chromosome genes, the cell-cycle genes and the default
+#' SingleR reference. The scATAC functions are mouse-only.
+#'
 #' @keywords internal
 "_PACKAGE"
 

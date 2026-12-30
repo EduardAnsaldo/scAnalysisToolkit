@@ -123,9 +123,13 @@ under (`<path>/figures/`, `<path>/gene_lists/`). `figures_path`, `tables_path`, 
 `local_path` and `local_figures_path` are **leaf** directories written into directly — and most are
 **not created for you**. Three incompatible joining conventions coexist; see `contracts.md`.
 
-**Everything is mouse except Metascape.** The clusterProfiler wrappers hard-code `org.Mm.eg.db` (now a Suggests), the internal gene
-`annotations` table is mouse, and the genome defaults are `mm10` / `GRCm39`. The Metascape family
-shells out to a local install hard-coded to human tax id 9606.
+**Species: mouse by default, human for scRNA-seq.** Set `options(scAnalysisToolkit.species = "human")`
+once, or pass `species = "human"` to a call. The species picks the GO/MSigDB databases
+(`org.Mm.eg.db` / `org.Hs.eg.db`, MSigDB `MM` / `HS`), the gene-description table, the sex-chromosome
+genes, the cell-cycle genes and the default SingleR reference, in the DE, enrichment, marker,
+clustering, SingleR, cNMF and CellChat functions. **ATAC functions are mouse-only** (genome defaults
+`mm10` / `GRCm39`, mouse Ig regions, mouse peak descriptions). The Metascape family is hard-coded to
+human tax id 9606 whatever the species.
 
 ## Function index
 
@@ -139,7 +143,7 @@ shells out to a local install hard-coded to human tax id 9606.
 | `process_multimodal_seurat()` | the same for RNA + ATAC with a WNN graph; three-stage interactive pipeline |
 | `extract_cell_counts()` | cluster/cell-type frequency tables and composition plots (**bare** `grouping_var`) |
 | `top_genes_per_cluster()` | `FindAllMarkers` dotplot + ranked marker TSVs |
-| `annotate_seurat_with_SingleR_Eduard()` | SingleR labels against ImmGen, per cluster or per cell |
+| `annotate_seurat_with_SingleR_Eduard()` | SingleR labels against ImmGen (mouse) or HPCA / Monaco (human), per cluster or per cell |
 | `annotate_seurat_with_LLM()` | LLM cluster annotation from markers + PubMed context |
 
 ### Differential expression — `references/differential-expression.md`

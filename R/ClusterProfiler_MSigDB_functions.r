@@ -55,6 +55,8 @@
 #'   Default 15
 #' @param redundancy_max_clusters Integer; clusters coloured in the redundancy network;
 #'   the rest are drawn grey. Default 12
+#' @param species `"mouse"` or `"human"`; selects the annotation database (`org.Mm.eg.db` /
+#'   `org.Hs.eg.db`) and MSigDB collections. Default `getOption("scAnalysisToolkit.species", "mouse")`
 #' @param ... Additional arguments (unused)
 #'
 #' @return ggplot object; bar plot of enriched pathways (or no-data plot if insufficient
@@ -70,8 +72,9 @@
 #'   \code{topics} (named by topic, each with \code{terms} and \code{genes}).
 #'
 #' @export
-pathway_overrepresentation_analysis <- function (significant_genes, all_genes, local_path, minGSSize = 4, maxGSSize = 400, filename = '', group = '', nterms_to_plot = 12, font_size = 10, label_length = 60, wrap_labels = FALSE, collapse_redundancy = FALSE, topics = NULL, redundancy_padj = 0.05, redundancy_min_sim = 0.25, redundancy_resolution = 1, redundancy_seed = 1, redundancy_label_by = 'collection', redundancy_n_clusters = 15, redundancy_max_clusters = 12,  ...)  {
-     rlang::check_installed(c("clusterProfiler", "enrichplot", "msigdbr", "org.Mm.eg.db"), reason = "to use `pathway_overrepresentation_analysis()`")
+pathway_overrepresentation_analysis <- function (significant_genes, all_genes, local_path, minGSSize = 4, maxGSSize = 400, filename = '', group = '', nterms_to_plot = 12, font_size = 10, label_length = 60, wrap_labels = FALSE, collapse_redundancy = FALSE, topics = NULL, redundancy_padj = 0.05, redundancy_min_sim = 0.25, redundancy_resolution = 1, redundancy_seed = 1, redundancy_label_by = 'collection', redundancy_n_clusters = 15, redundancy_max_clusters = 12,  species = getOption("scAnalysisToolkit.species", "mouse"), ...)  {
+     info <- species_info(species)
+     rlang::check_installed(c("clusterProfiler", "enrichplot", "msigdbr", info$orgdb), reason = "to use `pathway_overrepresentation_analysis()`")
 
      set_enrichment_color_scale()
 
@@ -87,13 +90,13 @@ pathway_overrepresentation_analysis <- function (significant_genes, all_genes, l
      }
 
      # Convert gene symbols to Entrez IDs
-     significant_genes_ids <- clusterProfiler::bitr(significant_genes, fromType="SYMBOL", toType=c("ENTREZID"), OrgDb="org.Mm.eg.db")
+     significant_genes_ids <- clusterProfiler::bitr(significant_genes, fromType="SYMBOL", toType=c("ENTREZID"), OrgDb= info$orgdb)
      failed_ids <- setdiff(significant_genes, significant_genes_ids$SYMBOL)
           if (length(failed_ids) > 0) {
                message("Warning: The following gene symbols could not be mapped to Entrez IDs and will be excluded from enrichment analysis:")
                message(paste(failed_ids, collapse = ", "))
           }
-     all_genes_ids <- clusterProfiler::bitr(all_genes, fromType="SYMBOL", toType=c("ENTREZID"), OrgDb="org.Mm.eg.db")
+     all_genes_ids <- clusterProfiler::bitr(all_genes, fromType="SYMBOL", toType=c("ENTREZID"), OrgDb= info$orgdb)
 
      significant_genes_entrez <- significant_genes_ids$ENTREZID
      all_genes_entrez <- all_genes_ids$ENTREZID
@@ -106,14 +109,14 @@ pathway_overrepresentation_analysis <- function (significant_genes, all_genes, l
      }
 
      # Create TERM2GENE database from MSigDB pathway collections
-     pathway_collections <- list(c('MH'), c('M2', 'CP:BIOCARTA'), c('M2', 'CP:REACTOME'), c('M2', 'CP:WIKIPATHWAYS'), c('M5', 'GO:BP'))
+     pathway_collections <- info$msigdb_collections
      msigdbr_pathways <- purrr::map_dfr(
           pathway_collections,
           function(pc) {
                if (length(pc) >= 2 && !is.na(pc[2]) && nzchar(pc[2])) {
-                    msigdbr::msigdbr(db_species = "MM", species = "mouse", collection = pc[1], subcategory = pc[2])
+                    msigdbr::msigdbr(db_species = info$msigdb_db_species, species = info$msigdb_species, collection = pc[1], subcategory = pc[2])
                } else {
-                    msigdbr::msigdbr(db_species = "MM", species = "mouse", collection = pc[1])
+                    msigdbr::msigdbr(db_species = info$msigdb_db_species, species = info$msigdb_species, collection = pc[1])
                }
           }
      ) |> select("gs_name", "ncbi_gene")
@@ -130,7 +133,7 @@ pathway_overrepresentation_analysis <- function (significant_genes, all_genes, l
      # genes detected in each pathway are readable in the saved table.
      if (!is.null(enrichment_results)) {
           enrichment_results <- clusterProfiler::setReadable(
-               enrichment_results, OrgDb = "org.Mm.eg.db", keyType = "ENTREZID"
+               enrichment_results, OrgDb = info$orgdb, keyType = "ENTREZID"
           )
      }
 
@@ -220,6 +223,8 @@ pathway_overrepresentation_analysis <- function (significant_genes, all_genes, l
 #' @param minGSSize Integer; minimum gene set size. Default 5
 #' @param maxGSSize Integer; maximum gene set size. Default 500
 #' @param pvalueCutoff Numeric; p-value cutoff for significance. Default 0.05
+#' @param species `"mouse"` or `"human"`; selects the annotation database (`org.Mm.eg.db` /
+#'   `org.Hs.eg.db`) and MSigDB collections. Default `getOption("scAnalysisToolkit.species", "mouse")`
 #' @param ... Additional arguments (unused)
 #'
 #' @return Invisible NULL; creates CSV files and PDF plots
@@ -229,15 +234,16 @@ pathway_overrepresentation_analysis <- function (significant_genes, all_genes, l
 #' GO:BP, and Immunologic signatures (M7). Genes are ranked by log2 fold change.
 #'
 #' @export
-pathway_GSEA_analysis <- function (results, local_path, group, minGSSize = 5, maxGSSize = 500, pvalueCutoff = 0.05, ...) {
-     rlang::check_installed(c("clusterProfiler", "enrichplot", "msigdbr", "org.Mm.eg.db"), reason = "to use `pathway_GSEA_analysis()`")
+pathway_GSEA_analysis <- function (results, local_path, group, minGSSize = 5, maxGSSize = 500, pvalueCutoff = 0.05, species = getOption("scAnalysisToolkit.species", "mouse"), ...) {
+     info <- species_info(species)
+     rlang::check_installed(c("clusterProfiler", "enrichplot", "msigdbr", info$orgdb), reason = "to use `pathway_GSEA_analysis()`")
 
      set_enrichment_color_scale()
 
      #### GSEA ####
 
      # Convert gene symbols to Entrez IDs
-     gene_ids <- clusterProfiler::bitr(results$genes, fromType="SYMBOL", toType=c("ENTREZID"), OrgDb="org.Mm.eg.db")
+     gene_ids <- clusterProfiler::bitr(results$genes, fromType="SYMBOL", toType=c("ENTREZID"), OrgDb= info$orgdb)
 
      # Merge with results to keep fold changes
      results_with_ids <- results |>
@@ -245,14 +251,14 @@ pathway_GSEA_analysis <- function (results, local_path, group, minGSSize = 5, ma
           arrange(.data$padj, desc(.data$log2FoldChange))
 
      # Create TERM2GENE database from MSigDB pathway collections
-     pathway_collections <- list(c('MH'), c('M2', 'CP:BIOCARTA'), c('M2', 'CP:REACTOME'), c('M2', 'CP:WIKIPATHWAYS'), c('M5', 'GO:BP'))
+     pathway_collections <- info$msigdb_collections
      msigdbr_pathways <- purrr::map_dfr(
           pathway_collections,
           function(pc) {
                if (length(pc) >= 2 && !is.na(pc[2]) && nzchar(pc[2])) {
-                    msigdbr::msigdbr(db_species = "MM", species = "mouse", collection = pc[1], subcategory = pc[2])
+                    msigdbr::msigdbr(db_species = info$msigdb_db_species, species = info$msigdb_species, collection = pc[1], subcategory = pc[2])
                } else {
-                    msigdbr::msigdbr(db_species = "MM", species = "mouse", collection = pc[1])
+                    msigdbr::msigdbr(db_species = info$msigdb_db_species, species = info$msigdb_species, collection = pc[1])
                }
           }
      ) |> select("gs_name", "ncbi_gene")
@@ -528,6 +534,8 @@ pathway_functional_analysis_cluster_identification <- function (scRNAseq, result
 #' @param font_size Numeric; font size for plots. Default 8
 #' @param grouping_var Character; label for x-axis grouping variable. Default ''
 #' @param wrap_length Integer; width at which to wrap pathway description labels. Default 60
+#' @param species `"mouse"` or `"human"`; selects the annotation database (`org.Mm.eg.db` /
+#'   `org.Hs.eg.db`) and MSigDB collections. Default `getOption("scAnalysisToolkit.species", "mouse")`
 #' @param ... Additional arguments (unused)
 #'
 #' @return List with two elements: plot (ggplot object) and results (enrichment results)
@@ -538,14 +546,15 @@ pathway_functional_analysis_cluster_identification <- function (scRNAseq, result
 #' pathways across all provided gene lists.
 #'
 #' @export
-pathway_overrepresentation_analysis_multiple_lists <- function (gene_list, all_genes, local_path, minGSSize = 5, maxGSSize = 400, filename = '', nterms_to_plot = 5, font_size = 8, grouping_var = '', wrap_length = 60, ...)  {
-     rlang::check_installed(c("clusterProfiler", "enrichplot", "msigdbr", "org.Mm.eg.db"), reason = "to use `pathway_overrepresentation_analysis_multiple_lists()`")
+pathway_overrepresentation_analysis_multiple_lists <- function (gene_list, all_genes, local_path, minGSSize = 5, maxGSSize = 400, filename = '', nterms_to_plot = 5, font_size = 8, grouping_var = '', wrap_length = 60, species = getOption("scAnalysisToolkit.species", "mouse"), ...)  {
+     info <- species_info(species)
+     rlang::check_installed(c("clusterProfiler", "enrichplot", "msigdbr", info$orgdb), reason = "to use `pathway_overrepresentation_analysis_multiple_lists()`")
 
      set_enrichment_color_scale()
 
      # Convert gene symbols to Entrez IDs for each gene list
      gene_list_entrez <- lapply(gene_list, function(genes) {
-          ids <- clusterProfiler::bitr(genes, fromType="SYMBOL", toType=c("ENTREZID"), OrgDb="org.Mm.eg.db")
+          ids <- clusterProfiler::bitr(genes, fromType="SYMBOL", toType=c("ENTREZID"), OrgDb= info$orgdb)
           failed_ids <- setdiff(genes, ids$SYMBOL)
           if (length(failed_ids) > 0) {
                message("Warning: The following gene symbols could not be mapped to Entrez IDs and will be excluded from enrichment analysis:")
@@ -555,18 +564,18 @@ pathway_overrepresentation_analysis_multiple_lists <- function (gene_list, all_g
      })
 
      # Convert background genes to Entrez IDs
-     all_genes_ids <- clusterProfiler::bitr(all_genes, fromType="SYMBOL", toType=c("ENTREZID"), OrgDb="org.Mm.eg.db")
+     all_genes_ids <- clusterProfiler::bitr(all_genes, fromType="SYMBOL", toType=c("ENTREZID"), OrgDb= info$orgdb)
      all_genes_entrez <- all_genes_ids$ENTREZID
 
      # Create TERM2GENE database from MSigDB pathway collections
-     pathway_collections <- list(c('MH'), c('M2', 'CP:BIOCARTA'), c('M2', 'CP:REACTOME'), c('M2', 'CP:WIKIPATHWAYS'), c('M5', 'GO:BP'))
+     pathway_collections <- info$msigdb_collections
      msigdbr_pathways <- purrr::map_dfr(
           pathway_collections,
           function(pc) {
                if (length(pc) >= 2 && !is.na(pc[2]) && nzchar(pc[2])) {
-                    msigdbr::msigdbr(db_species = "MM", species = "mouse", collection = pc[1], subcategory = pc[2])
+                    msigdbr::msigdbr(db_species = info$msigdb_db_species, species = info$msigdb_species, collection = pc[1], subcategory = pc[2])
                } else {
-                    msigdbr::msigdbr(db_species = "MM", species = "mouse", collection = pc[1])
+                    msigdbr::msigdbr(db_species = info$msigdb_db_species, species = info$msigdb_species, collection = pc[1])
                }
           }
      ) |> select("gs_name", "ncbi_gene")
@@ -593,7 +602,7 @@ pathway_overrepresentation_analysis_multiple_lists <- function (gene_list, all_g
      # Convert the geneID column from Entrez IDs back to gene symbols so the
      # genes detected in each pathway are readable in the saved table.
      enrichment_results <- clusterProfiler::setReadable(
-          enrichment_results, OrgDb = "org.Mm.eg.db", keyType = "ENTREZID"
+          enrichment_results, OrgDb = info$orgdb, keyType = "ENTREZID"
      )
 
      enrichment_results <- enrichment_results |>

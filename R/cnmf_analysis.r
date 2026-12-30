@@ -24,6 +24,8 @@
 #' @param topn_plot Integer; number of top genes per program for heatmap visualization. Default 6
 #' @param run_pathway_enrichment Character vector; enrichment methods ('Metascape',
 #'   'ClusterProfiler', or NULL). Default NULL
+#' @param species `"mouse"` or `"human"`; selects the gene-description table and the enrichment
+#'   databases. Default `getOption("scAnalysisToolkit.species", "mouse")`
 #' @param ... Additional arguments passed to pathway enrichment functions
 #'
 #' @return List with elements:
@@ -50,8 +52,10 @@ run_cnmf_results <- function (
     top_n = 100,                # top genes per program to extract
     topn_plot = 6,             # top genes used in dotplot
     run_pathway_enrichment = NULL,       # run Metascape_overrepresentation_analysis
+    species = getOption("scAnalysisToolkit.species", "mouse"),
     ...
 ) {
+    info <- species_info(species)
 
     dir.create(output_path, recursive = TRUE, showWarnings = FALSE)
 
@@ -160,7 +164,7 @@ run_cnmf_results <- function (
         pivot_longer(everything(), names_to = 'gene_expression_program', values_to = 'gene')  |>
         mutate(gene_expression_program = fct_inseq(.data$gene_expression_program)) |>
         arrange(.data$gene_expression_program) |>
-        left_join(y= unique(annotations[,c('gene_name', 'description')]), by = c('gene' = 'gene_name'))
+        left_join(y= unique(info$gene_annotations[,c('gene_name', 'description')]), by = c('gene' = 'gene_name'))
     write.table(top_colnames_long,file=here::here(output_path, paste0('top50_per_gene_program_k_', k_used, ".tsv")), sep="\t",row.names = FALSE)
 
     top_colnames <- top_colnames |>
@@ -243,7 +247,7 @@ run_cnmf_results <- function (
         if ('ClusterProfiler' %in% run_pathway_enrichment) {
             all_genes <- Features(seurat[['RNA']]) |>unique()
             gene_list <- top_colnames |> as.list() |>  map(~ .x[!is.na(.x)])
-            over_representation_results <- pathway_overrepresentation_analysis_multiple_lists(gene_list, all_genes, local_path_pathway_enrichment, minGSSize = 5, maxGSSize = 400, filename = '', nterms_to_plot = 5, font_size = 8, ...)
+            over_representation_results <- pathway_overrepresentation_analysis_multiple_lists(gene_list, all_genes, local_path_pathway_enrichment, minGSSize = 5, maxGSSize = 400, filename = '', nterms_to_plot = 5, font_size = 8, species = species, ...)
             print(over_representation_results$plot)
         }
     }

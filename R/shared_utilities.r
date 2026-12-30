@@ -113,7 +113,73 @@ add_gene_labels_layer <- function(label_column, diffexpressed, label_size = 5,
 #'
 #' @noRd
 vdj_gene_pattern <- function() {
-    '(?i:^Igh|^Igl|^Igk|^Trav|^Trbv|^Trdv|^Trgv|^Traj|^Trbj|^Trdj|^Trgj|^Trac|^Trbc|^Trdc|^Trgc)'
+    paste0('(?i:', ig_gene_prefixes, '|', tcr_gene_prefixes, ')')
+}
+
+#' Immunoglobulin / T-cell receptor gene regex patterns
+#'
+#' The two halves of `vdj_gene_pattern()`, for filters that treat Ig and TCR genes separately.
+#' Same anchoring and scoped case-insensitivity.
+#'
+#' @noRd
+ig_gene_pattern <- function() paste0('(?i:', ig_gene_prefixes, ')')
+
+#' @rdname ig_gene_pattern
+#' @noRd
+tcr_gene_pattern <- function() paste0('(?i:', tcr_gene_prefixes, ')')
+
+ig_gene_prefixes  <- '^Igh|^Igl|^Igk'
+tcr_gene_prefixes <- '^Trav|^Trbv|^Trdv|^Trgv|^Traj|^Trbj|^Trdj|^Trgj|^Trac|^Trbc|^Trdc|^Trgc'
+
+#' Species-specific reference data
+#'
+#' Collects everything that differs between mouse and human analyses: the annotation database,
+#' MSigDB species and collections, sex-chromosome genes, the gene-description table and the
+#' default SingleR reference. Exported functions take
+#' `species = getOption("scAnalysisToolkit.species", "mouse")` and read these fields rather than
+#' hard-coding a species.
+#'
+#' @param species `"mouse"` or `"human"`.
+#'
+#' @return A named list.
+#'
+#' @noRd
+species_info <- function(species) {
+    species <- match.arg(species, c('mouse', 'human'))
+    switch(species,
+        mouse = list(
+            species            = 'mouse',
+            orgdb              = 'org.Mm.eg.db',
+            msigdb_db_species  = 'MM',
+            msigdb_species     = 'mouse',
+            msigdb_collections = list(c('MH'), c('M2', 'CP:BIOCARTA'), c('M2', 'CP:REACTOME'),
+                                      c('M2', 'CP:WIKIPATHWAYS'), c('M5', 'GO:BP')),
+            sex_chr_genes      = c(
+                # Y chromosome genes (male-specific)
+                'Ddx3y', 'Eif2s3y', 'Kdm5d', 'Uty', 'Zfy1', 'Zfy2',
+                # X chromosome genes (enriched in females)
+                'Xist', 'Tsix', 'Ddx3x', 'Eif2s3x', 'Kdm5c', 'Kdm6a'
+            ),
+            gene_annotations   = annotations,
+            default_singler    = 'ImmGen'
+        ),
+        human = list(
+            species            = 'human',
+            orgdb              = 'org.Hs.eg.db',
+            msigdb_db_species  = 'HS',
+            msigdb_species     = 'human',
+            msigdb_collections = list(c('H'), c('C2', 'CP:BIOCARTA'), c('C2', 'CP:REACTOME'),
+                                      c('C2', 'CP:WIKIPATHWAYS'), c('C5', 'GO:BP')),
+            sex_chr_genes      = c(
+                # Y chromosome genes (male-specific)
+                'DDX3Y', 'EIF1AY', 'KDM5D', 'UTY', 'ZFY', 'RPS4Y1', 'USP9Y',
+                # X chromosome genes (enriched in females)
+                'XIST', 'TSIX', 'DDX3X', 'EIF1AX', 'KDM5C', 'KDM6A'
+            ),
+            gene_annotations   = annotations_human,
+            default_singler    = 'HumanPrimaryCellAtlas'
+        )
+    )
 }
 
 #' Identify Genes to Exclude from Differential Expression

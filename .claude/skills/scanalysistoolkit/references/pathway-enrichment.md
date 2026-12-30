@@ -11,8 +11,8 @@ All arguments are **quoted strings**; nothing here uses `rlang` embrace.
 
 | | engine | gene sets | reachable from a dispatcher |
 |---|---|---|---|
-| `pathway_*` | `clusterProfiler::enricher` / `GSEA` | MSigDB **mouse**: MH, M2:CP:BIOCARTA, M2:CP:REACTOME, M2:CP:WIKIPATHWAYS, M5:GO:BP | yes — `method = 'ClusterProfiler'` |
-| `GO_*` | `clusterProfiler::enrichGO` / `gseGO` | `org.Mm.eg.db`, `keyType = 'SYMBOL'` | **no** |
+| `pathway_*` | `clusterProfiler::enricher` / `GSEA` | MSigDB for `species` — mouse: MH, M2:CP:BIOCARTA, M2:CP:REACTOME, M2:CP:WIKIPATHWAYS, M5:GO:BP; human: H, C2:CP:BIOCARTA, C2:CP:REACTOME, C2:CP:WIKIPATHWAYS, C5:GO:BP | yes — `method = 'ClusterProfiler'` |
+| `GO_*` | `clusterProfiler::enrichGO` / `gseGO` | `org.Mm.eg.db` / `org.Hs.eg.db` by `species`, `keyType = 'SYMBOL'` | **no** |
 | `Metascape_*` | the external `msbio` CLI | Metascape's own | yes — `method = 'Metascape'` |
 
 Two differences that bite:
@@ -23,7 +23,7 @@ Two differences that bite:
   `method = 'ClusterProfiler'` routes to the *MSigDB* family. To use GO, call it directly.
 
 ⚠️ **Metascape is hard-coded to human.** It shells out with `--source_tax_id 9606 --target_tax_id 9606`
-while everything else in the package is mouse. It also needs a local msbio v3-2 install at
+whatever `species` is set to. It also needs a local msbio v3-2 install at
 `~/msbio_v3-2/`, writes gene lists into `~/msbio_v3-2/data/…`, copies results back, then deletes that
 directory. `system()` failures are not checked.
 
@@ -57,13 +57,14 @@ pathway_overrepresentation_analysis(significant_genes, all_genes, local_path,
     font_size = 10, label_length = 60, wrap_labels = FALSE, collapse_redundancy = FALSE,
     topics = NULL, redundancy_padj = 0.05, redundancy_min_sim = 0.25,
     redundancy_resolution = 1, redundancy_seed = 1, redundancy_label_by = 'collection',
-    redundancy_n_clusters = 15, redundancy_max_clusters = 12, ...)
+    redundancy_n_clusters = 15, redundancy_max_clusters = 12,
+    species = getOption('scAnalysisToolkit.species', 'mouse'), ...)
 
 GO_overrepresentation_analysis(significant_genes, all_genes, local_path, ontology = 'ALL',
     minGSSize = 5, maxGSSize = 400, filename = '', group = '', drop_levels = FALSE,
     levels_to_drop = c(), simplify_function = min, simplify_by = 'p.adjust',
     simplify_terms = TRUE, run_network = FALSE, network_n_terms = 100,
-    nterms_to_plot = 50, font_size = 8, ...)
+    nterms_to_plot = 50, font_size = 8, species = getOption('scAnalysisToolkit.species', 'mouse'), ...)
 
 Metascape_overrepresentation_analysis(significant_genes_FC_ordered, local_path, group,
     grouping_var, nterms_to_plot_metascape = 12, filename = '', ...)
@@ -113,13 +114,15 @@ is never assigned — masked by `try()`, so it degrades to a printed `try-error`
 ```r
 pathway_overrepresentation_analysis_multiple_lists(gene_list, all_genes, local_path,
     minGSSize = 5, maxGSSize = 400, filename = '', nterms_to_plot = 5, font_size = 8,
-    grouping_var = '', wrap_length = 60, ...)
+    grouping_var = '', wrap_length = 60,
+    species = getOption('scAnalysisToolkit.species', 'mouse'), ...)
 
 GO_overrepresentation_analysis_multiple_lists(gene_list, all_genes, local_path,
     ontology = 'ALL', minGSSize = 5, maxGSSize = 400, filename = '', drop_levels = FALSE,
     levels_to_drop = c(), simplify_function = min, simplify_by = 'p.adjust',
     simplify_terms = FALSE, run_network = FALSE, network_n_terms = 100,
-    nterms_to_plot = 5, font_size = 8, grouping_var = '', ...)
+    nterms_to_plot = 5, font_size = 8, grouping_var = '',
+    species = getOption('scAnalysisToolkit.species', 'mouse'), ...)
 ```
 
 `gene_list` is a **named list** of symbol vectors. Both return `list(plot, results)` and write a
@@ -139,9 +142,9 @@ multiple-lists variant.
 
 ```r
 pathway_GSEA_analysis(results, local_path, group, minGSSize = 5, maxGSSize = 500,
-                      pvalueCutoff = 0.05, ...)
+                      pvalueCutoff = 0.05, species = getOption('scAnalysisToolkit.species', 'mouse'), ...)
 GO_GSEA_analysis(results, local_path, ontology = 'ALL', group, minGSSize = 5,
-                 maxGSSize = 500, pvalueCutoff = 0.05, ...)
+                 maxGSSize = 500, pvalueCutoff = 0.05, species = getOption('scAnalysisToolkit.species', 'mouse'), ...)
 ```
 
 `results` needs `genes`, `log2FoldChange`, `padj`. Both return nothing useful and **print** their

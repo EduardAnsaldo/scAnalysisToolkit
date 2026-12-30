@@ -11,6 +11,7 @@ pathway_GSEA_analysis(
   minGSSize = 5,
   maxGSSize = 500,
   pvalueCutoff = 0.05,
+  species = getOption("scAnalysisToolkit.species", "mouse"),
   ...
 )
 }
@@ -27,6 +28,9 @@ log2FoldChange, padj}
 \item{maxGSSize}{Integer; maximum gene set size. Default 500}
 
 \item{pvalueCutoff}{Numeric; p-value cutoff for significance. Default 0.05}
+
+\item{species}{\code{"mouse"} or \code{"human"}; selects the annotation database (\code{org.Mm.eg.db} /
+\code{org.Hs.eg.db}) and MSigDB collections. Default \code{getOption("scAnalysisToolkit.species", "mouse")}}
 
 \item{...}{Additional arguments (unused)}
 }

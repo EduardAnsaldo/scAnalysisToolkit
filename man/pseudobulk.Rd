@@ -28,6 +28,7 @@ pseudobulk(
   topics = NULL,
   genes_to_exclude = c(),
   exclude_vdj = FALSE,
+  species = getOption("scAnalysisToolkit.species", "mouse"),
   ...
 )
 }
@@ -98,6 +99,9 @@ Default c()}
 
 \item{exclude_vdj}{Logical; if TRUE, also exclude VDJ (immunoglobulin and T-cell
 receptor) genes. Default FALSE}
+
+\item{species}{\code{"mouse"} or \code{"human"}; selects the gene-description table, the sex-chromosome
+genes and the enrichment databases. Default \code{getOption("scAnalysisToolkit.species", "mouse")}}
 
 \item{...}{Additional arguments passed to visualization and enrichment functions. Note that the
 plot label arguments (\code{plot_subtitle}, \code{x_axis_label}, \code{up_label},

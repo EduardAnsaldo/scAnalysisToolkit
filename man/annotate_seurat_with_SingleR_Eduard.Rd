@@ -7,9 +7,10 @@
 annotate_seurat_with_SingleR_Eduard(
   seurat,
   local_path,
-  database = c("ImmGen"),
+  database = NULL,
   annotation_basis = c("cluster_fine", "cell_coarse", "cell_fine"),
-  split_by_groups = TRUE
+  split_by_groups = TRUE,
+  species = getOption("scAnalysisToolkit.species", "mouse")
 )
 }
 \arguments{
@@ -17,8 +18,9 @@ annotate_seurat_with_SingleR_Eduard(
 
 \item{local_path}{Character; path to save annotation plots}
 
-\item{database}{Character; reference database to use. Currently only 'ImmGen'
-is supported. Default c("ImmGen")}
+\item{database}{Character; celldex reference: \code{"ImmGen"} (mouse), \code{"HumanPrimaryCellAtlas"} or
+\code{"MonacoImmune"} (human). Default \code{NULL} picks ImmGen for mouse and HumanPrimaryCellAtlas for
+human}
 
 \item{annotation_basis}{Character; annotation strategy. Options:
 \itemize{
@@ -31,6 +33,9 @@ Default c("cluster_fine", "cell_coarse", "cell_fine")}
 
 \item{split_by_groups}{Logical; if TRUE, creates additional plots split by
 'Groups' metadata column. Default TRUE}
+
+\item{species}{\code{"mouse"} or \code{"human"}; sets the default \code{database}. Default
+\code{getOption("scAnalysisToolkit.species", "mouse")}}
 }
 \value{
 Seurat object with annotations added to metadata. Annotation columns:

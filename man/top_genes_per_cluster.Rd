@@ -18,6 +18,7 @@ top_genes_per_cluster(
   filter_tcr = FALSE,
   flip_axes = TRUE,
   dot_scale = 8,
+  species = getOption("scAnalysisToolkit.species", "mouse"),
   ...
 )
 }
@@ -55,6 +56,9 @@ results. Default FALSE}
 \item{flip_axes}{Logical; whether to flip the dot-plot axes. Default TRUE}
 
 \item{dot_scale}{Numeric; scaling factor for dot sizes in the dot plot. Default 8}
+
+\item{species}{\code{"mouse"} or \code{"human"}; selects the gene-description table and the enrichment
+databases. Default \code{getOption("scAnalysisToolkit.species", "mouse")}}
 
 \item{...}{Additional arguments passed to ClusterProfiler analysis}
 }

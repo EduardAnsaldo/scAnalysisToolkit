@@ -8,6 +8,15 @@
 \description{
 Provides a comprehensive suite of analysis and visualization tools and helper functions for single-cell RNA-seq, single-cell VDJ, and single-nuclei ATAC-seq analysis workflows. Includes helper tools/wrappers for clustering, cell type annotation with SingleR, differential expression analysis (pseudobulk, Wilcoxon, bulk RNA-seq), differential accessibility analysis, pathway enrichment, T-cell receptor repertoire analysis, cell-cell communication analysis with CellChat, motif enrichment, cNMF gene program analysis, and advanced visualizations including volcano plots, scatterplots, heatmaps, and circos diagrams. Designed to streamline end-to-end single-cell analysis with consistent analysis, visualization and automated output generation, enabling iterative frictionless analysis of datasets. It builds on functionality provided by single cell analysis packages such as Seurat, Signac, and others such as SingleR, DESeq2, CellChat. It operates with Seurat objects in R only (no support for scran or scanpy).
 }
+\section{Species}{
+
+The scRNA-seq functions support mouse (the default) and human data. Set
+\code{options(scAnalysisToolkit.species = "human")} once per analysis, or pass \code{species} to an
+individual call. The species selects the GO/MSigDB databases (\code{org.Mm.eg.db} / \code{org.Hs.eg.db}),
+the gene-description table, the sex-chromosome genes, the cell-cycle genes and the default
+SingleR reference. The scATAC functions are mouse-only.
+}
+
 \seealso{
 Useful links:
 \itemize{

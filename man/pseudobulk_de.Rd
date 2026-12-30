@@ -24,6 +24,7 @@ pseudobulk_de(
   minimum_cell_number = 10,
   genes_to_exclude = c(),
   exclude_vdj = FALSE,
+  species = getOption("scAnalysisToolkit.species", "mouse"),
   ...
 )
 }
@@ -72,6 +73,9 @@ Default c()}
 
 \item{exclude_vdj}{Logical; if TRUE, also exclude VDJ (immunoglobulin and T-cell
 receptor) genes. Default FALSE}
+
+\item{species}{\code{"mouse"} or \code{"human"}; selects the gene-description table and the sex-chromosome
+genes. Default \code{getOption("scAnalysisToolkit.species", "mouse")}}
 
 \item{...}{Additional arguments (unused)}
 }

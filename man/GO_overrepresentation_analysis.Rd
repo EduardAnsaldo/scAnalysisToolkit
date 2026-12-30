@@ -22,6 +22,7 @@ GO_overrepresentation_analysis(
   network_n_terms = 100,
   nterms_to_plot = 50,
   font_size = 8,
+  species = getOption("scAnalysisToolkit.species", "mouse"),
   ...
 )
 }
@@ -59,6 +60,9 @@ GO_overrepresentation_analysis(
 \item{nterms_to_plot}{Integer; number of terms to show in dot plot. Default 50}
 
 \item{font_size}{Numeric; font size for plots. Default 8}
+
+\item{species}{\code{"mouse"} or \code{"human"}; selects the annotation database (\code{org.Mm.eg.db} /
+\code{org.Hs.eg.db}) and MSigDB collections. Default \code{getOption("scAnalysisToolkit.species", "mouse")}}
 
 \item{...}{Additional arguments (unused)}
 }

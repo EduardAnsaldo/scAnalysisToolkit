@@ -11,7 +11,8 @@ deletes before it creates. Read those entries before use.
 ### `run_cellchat_analysis()`
 
 ```r
-run_cellchat_analysis(seurat, group_by = 'major_cell_types', species = 'mouse',
+run_cellchat_analysis(seurat, group_by = 'major_cell_types',
+    species = getOption('scAnalysisToolkit.species', 'mouse'),
     smooth_data = FALSE, subset_cell_groups = NULL, subset_db = NULL, min_cells = 10,
     method = 'triMean', trim = NULL, use_parallel = TRUE, n_workers = 10,
     max_memory_mb = 4000, population_size = FALSE, nboot = 100, output_file = NULL)
@@ -94,7 +95,7 @@ run_cnmf_results(seurat, data_dir, runname, k_used = 6, local_density_threshold 
     color_palette = NULL,
     output_path = here::here('results', 'cNMF', runname, 'outputs'),
     object_annotations = '', top_n = 100, topn_plot = 6,
-    run_pathway_enrichment = NULL, ...)
+    run_pathway_enrichment = NULL, species = getOption('scAnalysisToolkit.species', 'mouse'), ...)
 ```
 
 Loads a finished cNMF run onto a Seurat object and produces program plots.
@@ -121,7 +122,7 @@ with a capital `X` is dropped.
 `spectra_score`.
 
 **Requires** an `RNA` assay and a metadata column literally named **`Groups`** (hard-coded violin
-`group.by`). Joins the internal mouse `annotations` table.
+`group.by`). Joins the internal gene-description table for `species`.
 
 **Writes** into `output_path` (created): `FeaturePlot_cNMF_k_<k>_<object_annotations>.pdf`,
 one `VlnPlot_<k><program>_by_group_<object_annotations>.pdf` per program, and

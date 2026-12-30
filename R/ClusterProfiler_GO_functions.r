@@ -25,13 +25,16 @@
 #' @param network_n_terms Integer; number of terms to include in network. Default 100
 #' @param nterms_to_plot Integer; number of terms to show in dot plot. Default 50
 #' @param font_size Numeric; font size for plots. Default 8
+#' @param species `"mouse"` or `"human"`; selects the annotation database (`org.Mm.eg.db` /
+#'   `org.Hs.eg.db`) and MSigDB collections. Default `getOption("scAnalysisToolkit.species", "mouse")`
 #' @param ... Additional arguments (unused)
 #'
 #' @return Invisible NULL; creates CSV files and PDF plots
 #'
 #' @export
-GO_overrepresentation_analysis <- function (significant_genes, all_genes, local_path, ontology = 'ALL', minGSSize = 5, maxGSSize = 400, filename = '', group = '', drop_levels = F, levels_to_drop = c(), simplify_function = min, simplify_by = 'p.adjust', simplify_terms = T, run_network = F, network_n_terms = 100, nterms_to_plot = 50, font_size = 8,  ...)  {
-     rlang::check_installed(c("clusterProfiler", "enrichplot", "org.Mm.eg.db"), reason = "to use `GO_overrepresentation_analysis()`")
+GO_overrepresentation_analysis <- function (significant_genes, all_genes, local_path, ontology = 'ALL', minGSSize = 5, maxGSSize = 400, filename = '', group = '', drop_levels = F, levels_to_drop = c(), simplify_function = min, simplify_by = 'p.adjust', simplify_terms = T, run_network = F, network_n_terms = 100, nterms_to_plot = 50, font_size = 8,  species = getOption("scAnalysisToolkit.species", "mouse"), ...)  {
+     info <- species_info(species)
+     rlang::check_installed(c("clusterProfiler", "enrichplot", info$orgdb), reason = "to use `GO_overrepresentation_analysis()`")
 
      set_enrichment_color_scale()
 
@@ -44,7 +47,7 @@ GO_overrepresentation_analysis <- function (significant_genes, all_genes, local_
      enrichment_results <- clusterProfiler::enrichGO(gene = significant_genes,
                     universe = all_genes,
                     keyType = "SYMBOL",
-                    OrgDb = "org.Mm.eg.db",
+                    OrgDb = info$orgdb,
                     ont = ontology,
                     pAdjustMethod = "BH",
                     minGSSize    = minGSSize,
@@ -108,6 +111,8 @@ GO_overrepresentation_analysis <- function (significant_genes, all_genes, local_
 #' @param minGSSize Integer; minimum gene set size. Default 5
 #' @param maxGSSize Integer; maximum gene set size. Default 500
 #' @param pvalueCutoff Numeric; p-value cutoff for significance. Default 0.05
+#' @param species `"mouse"` or `"human"`; selects the annotation database (`org.Mm.eg.db` /
+#'   `org.Hs.eg.db`) and MSigDB collections. Default `getOption("scAnalysisToolkit.species", "mouse")`
 #' @param ... Additional arguments (unused)
 #'
 #' @return Invisible NULL; creates CSV files and PDF plots
@@ -117,8 +122,9 @@ GO_overrepresentation_analysis <- function (significant_genes, all_genes, local_
 #' annotation database (org.Mm.eg.db) and gene symbols as identifiers.
 #'
 #' @export
-GO_GSEA_analysis <- function (results, local_path, ontology = 'ALL', group, minGSSize = 5, maxGSSize = 500, pvalueCutoff = 0.05, ...) {
-     rlang::check_installed(c("clusterProfiler", "enrichplot", "org.Mm.eg.db"), reason = "to use `GO_GSEA_analysis()`")
+GO_GSEA_analysis <- function (results, local_path, ontology = 'ALL', group, minGSSize = 5, maxGSSize = 500, pvalueCutoff = 0.05, species = getOption("scAnalysisToolkit.species", "mouse"), ...) {
+     info <- species_info(species)
+     rlang::check_installed(c("clusterProfiler", "enrichplot", info$orgdb), reason = "to use `GO_GSEA_analysis()`")
 
      set_enrichment_color_scale()
 
@@ -128,7 +134,7 @@ GO_GSEA_analysis <- function (results, local_path, ontology = 'ALL', group, minG
      names(fold_changes) <- results |> arrange(.data$padj, desc(.data$log2FoldChange)) |> pull("genes")
 
      gsea_results <- clusterProfiler::gseGO(geneList     = fold_changes,
-               OrgDb        = "org.Mm.eg.db",
+               OrgDb        = info$orgdb,
                ont          = ontology,
                keyType = "SYMBOL",
                minGSSize    = minGSSize,
@@ -318,6 +324,8 @@ GO_functional_analysis_cluster_identification <- function (scRNAseq, results, pa
 #' @param nterms_to_plot Integer; number of terms to show per cluster in dot plot. Default 5
 #' @param font_size Numeric; font size for plots. Default 8
 #' @param grouping_var Character; label for x-axis grouping variable. Default ''
+#' @param species `"mouse"` or `"human"`; selects the annotation database (`org.Mm.eg.db` /
+#'   `org.Hs.eg.db`) and MSigDB collections. Default `getOption("scAnalysisToolkit.species", "mouse")`
 #' @param ... Additional arguments (unused)
 #'
 #' @return List with two elements: plot (ggplot object) and results (enrichment results)
@@ -328,8 +336,9 @@ GO_functional_analysis_cluster_identification <- function (scRNAseq, results, pa
 #' clusters numerically if possible.
 #'
 #' @export
-GO_overrepresentation_analysis_multiple_lists <- function (gene_list, all_genes, local_path, ontology = 'ALL', minGSSize = 5, maxGSSize = 400, filename = '',  drop_levels = F, levels_to_drop = c(), simplify_function = min, simplify_by = 'p.adjust', simplify_terms = F, run_network = F, network_n_terms = 100, nterms_to_plot = 5, font_size = 8, grouping_var = '', ...)  {
-     rlang::check_installed(c("clusterProfiler", "enrichplot", "org.Mm.eg.db"), reason = "to use `GO_overrepresentation_analysis_multiple_lists()`")
+GO_overrepresentation_analysis_multiple_lists <- function (gene_list, all_genes, local_path, ontology = 'ALL', minGSSize = 5, maxGSSize = 400, filename = '',  drop_levels = F, levels_to_drop = c(), simplify_function = min, simplify_by = 'p.adjust', simplify_terms = F, run_network = F, network_n_terms = 100, nterms_to_plot = 5, font_size = 8, grouping_var = '', species = getOption("scAnalysisToolkit.species", "mouse"), ...)  {
+     info <- species_info(species)
+     rlang::check_installed(c("clusterProfiler", "enrichplot", info$orgdb), reason = "to use `GO_overrepresentation_analysis_multiple_lists()`")
 
      set_enrichment_color_scale()
 
@@ -338,7 +347,7 @@ GO_overrepresentation_analysis_multiple_lists <- function (gene_list, all_genes,
           fun = "enrichGO",
           universe = all_genes,
           keyType = "SYMBOL",
-          OrgDb = "org.Mm.eg.db",
+          OrgDb = info$orgdb,
           ont = ontology,
           pAdjustMethod = "BH",
           minGSSize    = minGSSize,

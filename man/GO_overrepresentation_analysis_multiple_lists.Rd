@@ -22,6 +22,7 @@ GO_overrepresentation_analysis_multiple_lists(
   nterms_to_plot = 5,
   font_size = 8,
   grouping_var = "",
+  species = getOption("scAnalysisToolkit.species", "mouse"),
   ...
 )
 }
@@ -59,6 +60,9 @@ GO_overrepresentation_analysis_multiple_lists(
 \item{font_size}{Numeric; font size for plots. Default 8}
 
 \item{grouping_var}{Character; label for x-axis grouping variable. Default ''}
+
+\item{species}{\code{"mouse"} or \code{"human"}; selects the annotation database (\code{org.Mm.eg.db} /
+\code{org.Hs.eg.db}) and MSigDB collections. Default \code{getOption("scAnalysisToolkit.species", "mouse")}}
 
 \item{...}{Additional arguments (unused)}
 }

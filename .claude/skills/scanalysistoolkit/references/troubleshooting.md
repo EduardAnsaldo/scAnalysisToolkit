@@ -113,7 +113,7 @@ then fails because the levels are not numeric.
 
 **Metascape returns nothing useful for mouse data.**
 → The msbio command is hard-coded to `--source_tax_id 9606 --target_tax_id 9606` (human), while the
-rest of the package is mouse.
+rest of the package defaults to mouse.
 → Use the `pathway_*` (MSigDB) or `GO_*` families for mouse.
 
 ---

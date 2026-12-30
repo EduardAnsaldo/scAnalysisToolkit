@@ -51,6 +51,8 @@
 #'   Default c()
 #' @param exclude_vdj Logical; if TRUE, also exclude VDJ (immunoglobulin and T-cell
 #'   receptor) genes. Default FALSE
+#' @param species `"mouse"` or `"human"`; selects the gene-description table, the sex-chromosome
+#'   genes and the enrichment databases. Default `getOption("scAnalysisToolkit.species", "mouse")`
 #' @param ... Additional arguments passed to visualization and enrichment functions. Note that the
 #'   plot label arguments (\code{plot_subtitle}, \code{x_axis_label}, \code{up_label},
 #'   \code{down_label}, \code{x_column}, \code{y_column}, \code{x_group_label},
@@ -91,7 +93,7 @@ pseudobulk <- function(scRNAseq, comparison, group1, group2, cluster = 'all_clus
                        expression_threshold_for_gene_list = 20, minimum_cell_number = 10,
                        run_pathway_enrichment = NULL, collapse_redundancy = FALSE, topics = NULL,
                        genes_to_exclude = c(),
-                       exclude_vdj = FALSE, ...) {
+                       exclude_vdj = FALSE, species = getOption("scAnalysisToolkit.species", "mouse"), ...) {
 
     local_figures_path <- here::here(path, 'figures')
     dir.create(local_figures_path, showWarnings = FALSE, recursive = TRUE)
@@ -101,6 +103,7 @@ pseudobulk <- function(scRNAseq, comparison, group1, group2, cluster = 'all_clus
 
     # Run core DE analysis
     de_results <- pseudobulk_de(
+        species = species,
         scRNAseq = scRNAseq,
         comparison = comparison,
         group1 = group1,
@@ -179,6 +182,7 @@ pseudobulk <- function(scRNAseq, comparison, group1, group2, cluster = 'all_clus
     # Overrepresentation analysis. Use the contrast's own groups so enrichment output is
     # labelled with the same comparison as the plots.
     enrichment_output <- run_DEG_functional_analysis(
+        species = species,
         results = de_results$results,
         method = run_pathway_enrichment,
         grouping_var = cluster,
@@ -251,13 +255,15 @@ pseudobulk <- function(scRNAseq, comparison, group1, group2, cluster = 'all_clus
 #'   list form to OR several regexes into one topic and name its output files, e.g.
 #'   \code{list(cytokines = c('interleukin', 'chemokine'))}. A topic matching no term in a
 #'   given direction writes no file. Default NULL
-#' @param exclude_sex_chr_genes Logical; if TRUE, removes mouse sex chromosome genes
+#' @param exclude_sex_chr_genes Logical; if TRUE, removes sex chromosome genes (Xist, Ddx3y, ... for the chosen species)
 #'   from results to avoid false positives from sex imbalance. Default FALSE
 #' @param genes_to_exclude Character vector of regular expressions; genes matching any
 #'   pattern are excluded from results. Plain gene names work as literal patterns.
 #'   Default c()
 #' @param exclude_vdj Logical; if TRUE, also exclude VDJ (immunoglobulin and T-cell
 #'   receptor) genes. Default FALSE
+#' @param species `"mouse"` or `"human"`; selects the gene-description table, the sex-chromosome
+#'   genes and the enrichment databases. Default `getOption("scAnalysisToolkit.species", "mouse")`
 #' @param ... Additional arguments passed to the underlying DE function
 #'   (\code{DEG_FindMarkers_RNA_assay_de}) and the scatter/volcano plotting functions.
 #'
@@ -284,7 +290,7 @@ DEG_FindMarkers_RNA_assay <- function(scRNAseq, comparison, group1, group2, clus
                                       run_pathway_enrichment = NULL,
                                       collapse_redundancy = FALSE, topics = NULL,
                                       exclude_sex_chr_genes = FALSE,
-                                      genes_to_exclude = c(), exclude_vdj = FALSE, ...) {
+                                      genes_to_exclude = c(), exclude_vdj = FALSE, species = getOption("scAnalysisToolkit.species", "mouse"), ...) {
 
     local_figures_path <- here::here(path, 'figures')
     dir.create(local_figures_path, showWarnings = FALSE, recursive = TRUE)
@@ -294,6 +300,7 @@ DEG_FindMarkers_RNA_assay <- function(scRNAseq, comparison, group1, group2, clus
 
     # Run core DE analysis
     de_results <- DEG_FindMarkers_RNA_assay_de(
+        species = species,
         scRNAseq = scRNAseq,
         comparison = comparison,
         group1 = group1,
@@ -338,6 +345,7 @@ DEG_FindMarkers_RNA_assay <- function(scRNAseq, comparison, group1, group2, clus
 
     # Overrepresentation analysis
     enrichment_output <- run_DEG_functional_analysis(
+        species = species,
         results = de_results$results,
         method = run_pathway_enrichment,
         grouping_var = cluster,
@@ -421,13 +429,15 @@ DEG_FindMarkers_RNA_assay <- function(scRNAseq, comparison, group1, group2, clus
 #'   list form to OR several regexes into one topic and name its output files, e.g.
 #'   \code{list(cytokines = c('interleukin', 'chemokine'))}. A topic matching no term in a
 #'   given direction writes no file. Default NULL
-#' @param exclude_sex_chr_genes Logical; if TRUE, removes mouse sex chromosome genes
+#' @param exclude_sex_chr_genes Logical; if TRUE, removes sex chromosome genes (Xist, Ddx3y, ... for the chosen species)
 #'   from results to avoid false positives from sex imbalance. Default FALSE
 #' @param genes_to_exclude Character vector of regular expressions; genes matching any
 #'   pattern are excluded from results. Plain gene names work as literal patterns.
 #'   Default c()
 #' @param exclude_vdj Logical; if TRUE, also exclude VDJ (immunoglobulin and T-cell
 #'   receptor) genes. Default FALSE
+#' @param species `"mouse"` or `"human"`; selects the gene-description table, the sex-chromosome
+#'   genes and the enrichment databases. Default `getOption("scAnalysisToolkit.species", "mouse")`
 #' @param ... Additional arguments passed to core analysis and visualization functions
 #'
 #' @return List with elements:
@@ -454,7 +464,7 @@ DEG_FindMarkers_SCT_assay <- function(scRNAseq, comparison, group1, group2, is_i
                                       minimum_cell_number = 30, run_pathway_enrichment = NULL,
                                       collapse_redundancy = FALSE, topics = NULL,
                                       exclude_sex_chr_genes = FALSE,
-                                      genes_to_exclude = c(), exclude_vdj = FALSE, ...) {
+                                      genes_to_exclude = c(), exclude_vdj = FALSE, species = getOption("scAnalysisToolkit.species", "mouse"), ...) {
 
     local_figures_path <- here::here(path, 'figures')
     dir.create(local_figures_path, showWarnings = FALSE, recursive = TRUE)
@@ -464,6 +474,7 @@ DEG_FindMarkers_SCT_assay <- function(scRNAseq, comparison, group1, group2, is_i
 
     # Run core DE analysis
     de_results <- DEG_FindMarkers_SCT_assay_de(
+        species = species,
         scRNAseq = scRNAseq,
         comparison = comparison,
         group1 = group1,
@@ -532,6 +543,7 @@ DEG_FindMarkers_SCT_assay <- function(scRNAseq, comparison, group1, group2, is_i
 
     # Overrepresentation analysis
     enrichment_output <- run_DEG_functional_analysis(
+        species = species,
         results = de_results$results,
         method = run_pathway_enrichment,
         grouping_var = cluster,
@@ -624,6 +636,8 @@ DEG_FindMarkers_SCT_assay <- function(scRNAseq, comparison, group1, group2, is_i
 #'   Default c()
 #' @param exclude_vdj Logical; if TRUE, also exclude VDJ (immunoglobulin and T-cell
 #'   receptor) genes. Default FALSE
+#' @param species `"mouse"` or `"human"`; selects the gene-description table, the sex-chromosome
+#'   genes and the enrichment databases. Default `getOption("scAnalysisToolkit.species", "mouse")`
 #' @param ... Additional arguments passed to core analysis and visualization functions
 #'
 #' @return Named vector with elements:
@@ -639,7 +653,7 @@ bulk_analysis <- function(counts_table, comparison = 'Groups', group1, group2, c
                          gene_lists_to_plot = NULL, expression_threshold_for_gene_list = 20,
                          minimum_cell_number = 10, run_pathway_enrichment = NULL,
                          collapse_redundancy = FALSE, topics = NULL,
-                         genes_to_exclude = c(), exclude_vdj = FALSE, ...) {
+                         genes_to_exclude = c(), exclude_vdj = FALSE, species = getOption("scAnalysisToolkit.species", "mouse"), ...) {
 
     local_figures_path <- here::here(path, 'figures')
     dir.create(local_figures_path, showWarnings = FALSE, recursive = TRUE)
@@ -649,6 +663,7 @@ bulk_analysis <- function(counts_table, comparison = 'Groups', group1, group2, c
 
     # Run core DE analysis
     de_results <- bulk_analysis_de(
+        species = species,
         counts_table = counts_table,
         comparison = comparison,
         group1 = group1,
@@ -690,6 +705,7 @@ bulk_analysis <- function(counts_table, comparison = 'Groups', group1, group2, c
 
     # Overrepresentation analysis
     enrichment_output <- run_DEG_functional_analysis(
+        species = species,
         results = de_results$results,
         method = run_pathway_enrichment,
         grouping_var = cluster,

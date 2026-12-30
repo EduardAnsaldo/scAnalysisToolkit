@@ -1,3 +1,17 @@
+# scAnalysisToolkit (development version)
+
+* Human data support for the scRNA-seq functions. Set `options(scAnalysisToolkit.species = "human")`
+  once, or pass the new `species` argument to a call. This covers DE, GO/MSigDB enrichment, marker
+  tables, clustering, SingleR, cNMF and CellChat. Human GO/MSigDB needs `org.Hs.eg.db`. The default
+  is still mouse, and scATAC functions remain mouse-only.
+
+* `annotate_seurat_with_SingleR_Eduard()` accepts `database = "HumanPrimaryCellAtlas"` or
+  `"MonacoImmune"`. Its default is now `NULL`, which picks ImmGen for mouse and HumanPrimaryCellAtlas
+  for human.
+
+* `perform_seurat_clustering(quiet_vdj = TRUE)` no longer drops genes that merely contain "Tra",
+  "Trb", … (e.g. `Trap1`, `Trak2`); it now removes only Ig and TCR V/J/C gene symbols.
+
 # scAnalysisToolkit 0.13.0
 
 * A smaller default install. Pathway enrichment, TCR repertoire plots and scATAC support now need

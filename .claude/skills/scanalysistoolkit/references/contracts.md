@@ -206,7 +206,7 @@ nothing otherwise): `calculate_D50`'s `cell_grouping_var` and `replicate_var`;
 | fragment files readable | `CoveragePlot_custom`, `create_tracks_patchwork(2)`, `analyze_figr_results` |
 | `umap` reduction | `annotate_seurat_with_SingleR_Eduard` |
 | `umap.wnn` reduction | `compare_motive_activity_pairwise` (default), `analyze_figr_results` (hard-coded in its driver block) |
-| mouse gene symbols | anything joining the internal `annotations` table: `top_genes_per_cluster`, `top_peaks_per_cluster`, `run_cnmf_results`, the four `*_de` cores, `run_differential_accessibility_FindMarkers` |
+| gene symbols in the casing of `species` | anything joining a gene-description table: `top_genes_per_cluster`, `run_cnmf_results` and the four `*_de` cores follow `species`; `top_peaks_per_cluster` and `run_differential_accessibility_FindMarkers` always use the mouse table |
 
 ---
 
@@ -224,8 +224,8 @@ point of use.
 | `calculate_D50` | `scRepertoire`, `ggbeeswarm` |
 | `overlap_circos_and_tables`, `create_V_J_chord_diagram` | `scRepertoire`, `circlize` |
 | `pseudobulk(_de)` with `shrink_LFC = TRUE` | `apeglm` (no contrast) or `ashr` (with a contrast) |
-| `GO_overrepresentation_analysis(_multiple_lists)`, `GO_GSEA_analysis` | `clusterProfiler`, `enrichplot`, `org.Mm.eg.db` |
-| `pathway_overrepresentation_analysis(_multiple_lists)`, `pathway_GSEA_analysis` | `clusterProfiler`, `enrichplot`, `msigdbr`, `org.Mm.eg.db` |
+| `GO_overrepresentation_analysis(_multiple_lists)`, `GO_GSEA_analysis` | `clusterProfiler`, `enrichplot`, `org.Mm.eg.db` (mouse) or `org.Hs.eg.db` (human) |
+| `pathway_overrepresentation_analysis(_multiple_lists)`, `pathway_GSEA_analysis` | `clusterProfiler`, `enrichplot`, `msigdbr`, `org.Mm.eg.db` (mouse) or `org.Hs.eg.db` (human) |
 | `Metascape_overrepresentation_analysis` | `readxl` |
 | `collapse_pathway_redundancy` | `igraph` |
 | `plot_pathway_cluster_map` | `igraph`; **plus `plotly`** when `interactive = TRUE` |
@@ -265,7 +265,7 @@ The enrichment wrappers are reached through `run_pathway_enrichment` in the DE w
 - **The Metascape family shells out** to `~/msbio_v3-2/bin/ms.sh`, writes into
   `~/msbio_v3-2/data/…`, copies results back, then deletes that directory. It needs a local msbio
   v3-2 install and is hard-coded to **human tax id 9606** in both `--source_tax_id` and
-  `--target_tax_id`, while the rest of the package is mouse.
+  `--target_tax_id`, regardless of `species`.
 - **`:::` into other packages** — `Signac:::FindRegion`, `Signac:::reformat_annotations`
   (`AnnotationPlot_custom`) and `scRepertoire:::.expression2List` (`calculate_D50`,
   `overlap_circos_and_tables`). The most version-fragile lines in the package; an upgrade of either

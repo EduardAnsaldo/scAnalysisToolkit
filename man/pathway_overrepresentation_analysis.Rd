@@ -25,6 +25,7 @@ pathway_overrepresentation_analysis(
   redundancy_label_by = "collection",
   redundancy_n_clusters = 15,
   redundancy_max_clusters = 12,
+  species = getOption("scAnalysisToolkit.species", "mouse"),
   ...
 )
 }
@@ -96,6 +97,9 @@ Default 15}
 
 \item{redundancy_max_clusters}{Integer; clusters coloured in the redundancy network;
 the rest are drawn grey. Default 12}
+
+\item{species}{\code{"mouse"} or \code{"human"}; selects the annotation database (\code{org.Mm.eg.db} /
+\code{org.Hs.eg.db}) and MSigDB collections. Default \code{getOption("scAnalysisToolkit.species", "mouse")}}
 
 \item{...}{Additional arguments (unused)}
 }

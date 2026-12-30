@@ -18,6 +18,7 @@ DEG_FindMarkers_RNA_assay_de(
   exclude_sex_chr_genes = FALSE,
   genes_to_exclude = c(),
   exclude_vdj = FALSE,
+  species = getOption("scAnalysisToolkit.species", "mouse"),
   ...
 )
 }
@@ -42,7 +43,7 @@ DEG_FindMarkers_RNA_assay_de(
 
 \item{minimum_cell_number}{Integer; minimum cells required per group. Default 30}
 
-\item{exclude_sex_chr_genes}{Logical; if TRUE, removes mouse sex chromosome genes
+\item{exclude_sex_chr_genes}{Logical; if TRUE, removes sex chromosome genes (Xist, Ddx3y, ... for the chosen species)
 from results to avoid false positives from sex imbalance. Default FALSE}
 
 \item{genes_to_exclude}{Character vector of regular expressions; genes matching any
@@ -51,6 +52,9 @@ Default c()}
 
 \item{exclude_vdj}{Logical; if TRUE, also exclude VDJ (immunoglobulin and T-cell
 receptor) genes. Default FALSE}
+
+\item{species}{\code{"mouse"} or \code{"human"}; selects the gene-description table and the sex-chromosome
+genes. Default \code{getOption("scAnalysisToolkit.species", "mouse")}}
 
 \item{...}{Additional arguments (unused)}
 }

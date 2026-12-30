@@ -28,6 +28,7 @@ DEG_FindMarkers_RNA_assay(
   exclude_sex_chr_genes = FALSE,
   genes_to_exclude = c(),
   exclude_vdj = FALSE,
+  species = getOption("scAnalysisToolkit.species", "mouse"),
   ...
 )
 }
@@ -87,7 +88,7 @@ list form to OR several regexes into one topic and name its output files, e.g.
 \code{list(cytokines = c('interleukin', 'chemokine'))}. A topic matching no term in a
 given direction writes no file. Default NULL}
 
-\item{exclude_sex_chr_genes}{Logical; if TRUE, removes mouse sex chromosome genes
+\item{exclude_sex_chr_genes}{Logical; if TRUE, removes sex chromosome genes (Xist, Ddx3y, ... for the chosen species)
 from results to avoid false positives from sex imbalance. Default FALSE}
 
 \item{genes_to_exclude}{Character vector of regular expressions; genes matching any
@@ -96,6 +97,9 @@ Default c()}
 
 \item{exclude_vdj}{Logical; if TRUE, also exclude VDJ (immunoglobulin and T-cell
 receptor) genes. Default FALSE}
+
+\item{species}{\code{"mouse"} or \code{"human"}; selects the gene-description table, the sex-chromosome
+genes and the enrichment databases. Default \code{getOption("scAnalysisToolkit.species", "mouse")}}
 
 \item{...}{Additional arguments passed to the underlying DE function
 (\code{DEG_FindMarkers_RNA_assay_de}) and the scatter/volcano plotting functions.}

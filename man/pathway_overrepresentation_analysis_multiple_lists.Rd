@@ -15,6 +15,7 @@ pathway_overrepresentation_analysis_multiple_lists(
   font_size = 8,
   grouping_var = "",
   wrap_length = 60,
+  species = getOption("scAnalysisToolkit.species", "mouse"),
   ...
 )
 }
@@ -38,6 +39,9 @@ pathway_overrepresentation_analysis_multiple_lists(
 \item{grouping_var}{Character; label for x-axis grouping variable. Default ''}
 
 \item{wrap_length}{Integer; width at which to wrap pathway description labels. Default 60}
+
+\item{species}{\code{"mouse"} or \code{"human"}; selects the annotation database (\code{org.Mm.eg.db} /
+\code{org.Hs.eg.db}) and MSigDB collections. Default \code{getOption("scAnalysisToolkit.species", "mouse")}}
 
 \item{...}{Additional arguments (unused)}
 }

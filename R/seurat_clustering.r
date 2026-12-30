@@ -24,7 +24,7 @@ run_sct_pca_umap <- function(seurat, vars_to_regress, npcs, dimensions, n_neighb
         if (verbose) {
             message("Variable features before VDJ filtering: ", length(VariableFeatures(seurat)))
         }
-        VariableFeatures(seurat) <- VariableFeatures(seurat)[!stringr::str_detect(VariableFeatures(seurat), "Igh|Igl|Igk|Tra|Trb|Trd|Trg")]
+        VariableFeatures(seurat) <- VariableFeatures(seurat)[!stringr::str_detect(VariableFeatures(seurat), vdj_gene_pattern())]
         if (verbose) {
             message("Variable features after VDJ filtering: ", length(VariableFeatures(seurat)))
         }
@@ -84,8 +84,9 @@ run_sct_pca_umap <- function(seurat, vars_to_regress, npcs, dimensions, n_neighb
 #'   comparison plots are generated. Default NULL
 #' @param object_annotations Character; string to append to output file names. Default 'full_object'
 #' @param figures_path Character; path to save figures. Default NULL
-#' @param quiet_vdj Logical; whether to remove VDJ genes (Igh, Igk, Igl, Tra, Trb, Trd, Trg)
-#'   from variable features after SCTransform. Default FALSE
+#' @param quiet_vdj Logical; whether to remove VDJ genes (symbols starting Igh/Igk/Igl or the
+#'   TCR V/J/C prefixes Trav, Trbj, Trgc, ...; mouse or human casing) from variable features after
+#'   SCTransform. Default FALSE
 #' @param integrate_rna Logical; whether to perform Harmony integration on the RNA
 #'   assay. When TRUE, the RNA assay is split by `integration_column`, and after
 #'   SCTransform and PCA, layers are integrated using HarmonyIntegration. Downstream
@@ -105,7 +106,7 @@ run_sct_pca_umap <- function(seurat, vars_to_regress, npcs, dimensions, n_neighb
 #'   compared on the UMAP before vs after regression. Default FALSE
 #' @param cell_cycle_species Character; 'mouse' or 'human'. Selects the cell cycle
 #'   gene lists: 'human' uses Seurat's `cc.genes.updated.2019` as-is, 'mouse'
-#'   title-cases them. Only used when `regress_cell_cycle = TRUE`. Default 'mouse'
+#'   title-cases them. Only used when `regress_cell_cycle = TRUE`. Default `species`
 #' @param plot_cell_cycle_umap Logical; when `regress_cell_cycle = TRUE`, also compute an
 #'   unregressed embedding and produce a `FeaturePlot_scCustom` of S.Score and G2M.Score
 #'   on the UMAP before vs after regression (saved to `figures_path` if provided and
@@ -115,6 +116,8 @@ run_sct_pca_umap <- function(seurat, vars_to_regress, npcs, dimensions, n_neighb
 #'   2 = Louvain with multilevel refinement, 3 = SLM, 4 = Leiden). Default 4
 #' @param cluster_random_seed Integer; `random.seed` for `FindClusters`. Defaults to `seed`; set it
 #'   to reproduce a previous run's clustering (e.g. 0, Seurat's `FindClusters` default). Default `seed`
+#' @param species `"mouse"` or `"human"`; sets the default `cell_cycle_species`. Default
+#'   `getOption("scAnalysisToolkit.species", "mouse")`
 #'
 #' @return List with elements:
 #'   \item{seurat}{Processed Seurat object with clusters}
@@ -150,10 +153,11 @@ perform_seurat_clustering <- function(
     integration_column = "Origin",
     vars_to_regress = NULL,
     regress_cell_cycle = FALSE,
-    cell_cycle_species = "mouse",
+    cell_cycle_species = species,
     plot_cell_cycle_umap = TRUE,
     algorithm = 4,
-    cluster_random_seed = seed
+    cluster_random_seed = seed,
+    species = getOption("scAnalysisToolkit.species", "mouse")
 ) {
     # Filter object
     if (!is.null(filter_variable)) {

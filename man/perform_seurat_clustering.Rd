@@ -24,10 +24,11 @@ perform_seurat_clustering(
   integration_column = "Origin",
   vars_to_regress = NULL,
   regress_cell_cycle = FALSE,
-  cell_cycle_species = "mouse",
+  cell_cycle_species = species,
   plot_cell_cycle_umap = TRUE,
   algorithm = 4,
-  cluster_random_seed = seed
+  cluster_random_seed = seed,
+  species = getOption("scAnalysisToolkit.species", "mouse")
 )
 }
 \arguments{
@@ -65,8 +66,9 @@ comparison plots are generated. Default NULL}
 
 \item{figures_path}{Character; path to save figures. Default NULL}
 
-\item{quiet_vdj}{Logical; whether to remove VDJ genes (Igh, Igk, Igl, Tra, Trb, Trd, Trg)
-from variable features after SCTransform. Default FALSE}
+\item{quiet_vdj}{Logical; whether to remove VDJ genes (symbols starting Igh/Igk/Igl or the
+TCR V/J/C prefixes Trav, Trbj, Trgc, ...; mouse or human casing) from variable features after
+SCTransform. Default FALSE}
 
 \item{integrate_rna}{Logical; whether to perform Harmony integration on the RNA
 assay. When TRUE, the RNA assay is split by \code{integration_column}, and after
@@ -91,7 +93,7 @@ compared on the UMAP before vs after regression. Default FALSE}
 
 \item{cell_cycle_species}{Character; 'mouse' or 'human'. Selects the cell cycle
 gene lists: 'human' uses Seurat's \code{cc.genes.updated.2019} as-is, 'mouse'
-title-cases them. Only used when \code{regress_cell_cycle = TRUE}. Default 'mouse'}
+title-cases them. Only used when \code{regress_cell_cycle = TRUE}. Default \code{species}}
 
 \item{plot_cell_cycle_umap}{Logical; when \code{regress_cell_cycle = TRUE}, also compute an
 unregressed embedding and produce a \code{FeaturePlot_scCustom} of S.Score and G2M.Score
@@ -104,6 +106,9 @@ Default TRUE}
 
 \item{cluster_random_seed}{Integer; \code{random.seed} for \code{FindClusters}. Defaults to \code{seed}; set it
 to reproduce a previous run's clustering (e.g. 0, Seurat's \code{FindClusters} default). Default \code{seed}}
+
+\item{species}{\code{"mouse"} or \code{"human"}; sets the default \code{cell_cycle_species}. Default
+\code{getOption("scAnalysisToolkit.species", "mouse")}}
 }
 \value{
 List with elements:

@@ -6,3 +6,4 @@
 ^claude_prompts\.qmd$
 ^\.claude-.*$
 ^CLAUDE\.md$
+^data-raw$

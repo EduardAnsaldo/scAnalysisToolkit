@@ -7,7 +7,7 @@
 run_cellchat_analysis(
   seurat,
   group_by = "major_cell_types",
-  species = "mouse",
+  species = getOption("scAnalysisToolkit.species", "mouse"),
   smooth_data = FALSE,
   subset_cell_groups = NULL,
   subset_db = NULL,
@@ -27,7 +27,8 @@ run_cellchat_analysis(
 
 \item{group_by}{Character string specifying the metadata column for cell grouping}
 
-\item{species}{Character string, either "mouse" or "human"}
+\item{species}{Character string, either "mouse" or "human". Default
+\code{getOption("scAnalysisToolkit.species", "mouse")}}
 
 \item{smooth_data}{Logical, whether to smooth data using PPI networkw}
 

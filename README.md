@@ -38,6 +38,16 @@ CellChat.
 **Note**: This package operates with Seurat objects in R only (no
 support for scran or scanpy).
 
+**Species**: mouse is the default. For human data, set this once at the
+top of your analysis:
+
+``` r
+options(scAnalysisToolkit.species = "human")
+```
+
+or pass `species = "human"` to individual calls. Human support covers
+the scRNA-seq functions; the scATAC functions are mouse-only.
+
 ## Installation
 
 You can install the development version of scAnalysisToolkit from
@@ -56,6 +66,7 @@ is missing when called, or you can install a whole group up front:
 ``` r
 # Pathway enrichment (the ClusterProfiler GO and MSigDB functions; Metascape needs readxl)
 pak::pak(c("clusterProfiler", "enrichplot", "msigdbr", "org.Mm.eg.db", "readxl"))
+# ...and "org.Hs.eg.db" for human data
 
 # TCR repertoire (D50, clonotype circos and V-J chord diagrams)
 pak::pak(c("scRepertoire", "circlize", "ggbeeswarm", "packcircles"))

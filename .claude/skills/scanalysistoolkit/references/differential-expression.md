@@ -22,7 +22,8 @@ pseudobulk(scRNAseq, comparison, group1, group2, cluster = 'all_clusters', path 
     max_overlaps = 15, expression_threshold_for_gene_list = 20,
     minimum_cell_number = 10, run_pathway_enrichment = NULL,
     collapse_redundancy = FALSE, topics = NULL,
-    genes_to_exclude = c(), exclude_vdj = FALSE, ...)
+    genes_to_exclude = c(), exclude_vdj = FALSE,
+    species = getOption('scAnalysisToolkit.species', 'mouse'), ...)
 ```
 
 Aggregates RNA counts per level of `comparison` — pass `'Samples'`, one column per replicate — then
@@ -111,7 +112,8 @@ DEG_FindMarkers_SCT_assay(scRNAseq, comparison, group1, group2, is_integrated_su
     gene_lists_to_plot = NULL, expression_threshold_for_gene_list = 20,
     minimum_cell_number = 30, run_pathway_enrichment = NULL, collapse_redundancy = FALSE,
     topics = NULL, exclude_sex_chr_genes = FALSE, genes_to_exclude = c(),
-    exclude_vdj = FALSE, ...)
+    exclude_vdj = FALSE,
+    species = getOption('scAnalysisToolkit.species', 'mouse'), ...)
 ```
 
 Tests **cells**, not replicates, so prefer `pseudobulk()` whenever the design allows. Set `Idents()`
@@ -128,7 +130,9 @@ warning, but the counts still come back. On DE failure: a 3-element list.
 `FindMarkers(ident.1=, ident.2=)`. Only the cell-count pre-check treats them as patterns.
 
 **Writes** `gene_lists/*_Wilcox_<g2>_vs_<g1>_.csv` and `figures/Wilcox_{scatter_DEG,volcano}_in_<cluster>.pdf`.
-`exclude_sex_chr_genes = TRUE` drops a fixed 12-gene mouse list (`Xist`, `Ddx3y`, `Uty`, …).
+`exclude_sex_chr_genes = TRUE` drops a fixed sex-chromosome list for `species`: 12 mouse genes
+(`Xist`, `Ddx3y`, `Uty`, …) or 13 human ones (`XIST`, `DDX3Y`, `RPS4Y1`, …). The four wrappers pass
+`species` on to their `*_de` core and to enrichment.
 
 ⚠️ **No `file_suffix` reaches enrichment here.** Two comparisons sharing `path`, `cluster` and one
 group name will delete each other's enrichment directory.

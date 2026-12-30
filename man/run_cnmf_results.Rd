@@ -19,6 +19,7 @@ run_cnmf_results(
   top_n = 100,
   topn_plot = 6,
   run_pathway_enrichment = NULL,
+  species = getOption("scAnalysisToolkit.species", "mouse"),
   ...
 )
 }
@@ -51,6 +52,9 @@ run_cnmf_results(
 
 \item{run_pathway_enrichment}{Character vector; enrichment methods ('Metascape',
 'ClusterProfiler', or NULL). Default NULL}
+
+\item{species}{\code{"mouse"} or \code{"human"}; selects the gene-description table and the enrichment
+databases. Default \code{getOption("scAnalysisToolkit.species", "mouse")}}
 
 \item{...}{Additional arguments passed to pathway enrichment functions}
 }

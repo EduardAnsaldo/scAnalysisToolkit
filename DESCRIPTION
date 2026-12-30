@@ -83,6 +83,7 @@ Suggests:
     enrichplot,
     msigdbr,
     org.Mm.eg.db,
+    org.Hs.eg.db,
     future,
     ggbeeswarm,
     readxl

@@ -10,8 +10,9 @@
 #'
 #' @param seurat Seurat object to annotate
 #' @param local_path Character; path to save annotation plots
-#' @param database Character; reference database to use. Currently only 'ImmGen'
-#'   is supported. Default c("ImmGen")
+#' @param database Character; celldex reference: `"ImmGen"` (mouse), `"HumanPrimaryCellAtlas"` or
+#'   `"MonacoImmune"` (human). Default `NULL` picks ImmGen for mouse and HumanPrimaryCellAtlas for
+#'   human
 #' @param annotation_basis Character; annotation strategy. Options:
 #'   \itemize{
 #'     \item "cluster_fine": Fine-grained annotation at cluster level
@@ -22,6 +23,8 @@
 #'   Default c("cluster_fine", "cell_coarse", "cell_fine")
 #' @param split_by_groups Logical; if TRUE, creates additional plots split by
 #'   'Groups' metadata column. Default TRUE
+#' @param species `"mouse"` or `"human"`; sets the default `database`. Default
+#'   `getOption("scAnalysisToolkit.species", "mouse")`
 #'
 #' @return Seurat object with annotations added to metadata. Annotation columns:
 #'   \itemize{
@@ -35,18 +38,21 @@
 annotate_seurat_with_SingleR_Eduard <- function(
     seurat,
     local_path,
-    database = c("ImmGen"),
+    database = NULL,
     annotation_basis = c("cluster_fine", "cell_coarse", "cell_fine"),
-    split_by_groups = TRUE
+    split_by_groups = TRUE,
+    species = getOption("scAnalysisToolkit.species", "mouse")
 ) {
     rlang::check_installed(c("SingleR", "celldex"), reason = "to use `annotate_seurat_with_SingleR_Eduard()`")
 
     # Select database
-    if (database == "ImmGen") {
-        ref <- celldex::ImmGenData(ensembl = FALSE)
-    } else {
-        stop("Currently only 'ImmGen' database is supported.")
-    }
+    database <- match.arg(database %||% species_info(species)$default_singler,
+                          c("ImmGen", "HumanPrimaryCellAtlas", "MonacoImmune"))
+    ref <- switch(database,
+        ImmGen                = celldex::ImmGenData(ensembl = FALSE),
+        HumanPrimaryCellAtlas = celldex::HumanPrimaryCellAtlasData(ensembl = FALSE),
+        MonacoImmune          = celldex::MonacoImmuneData(ensembl = FALSE)
+    )
 
     DefaultAssay(seurat) <- 'RNA'
 
@@ -178,6 +184,8 @@ annotate_seurat_with_SingleR_Eduard <- function(
 #'   results. Default FALSE
 #' @param flip_axes Logical; whether to flip the dot-plot axes. Default TRUE
 #' @param dot_scale Numeric; scaling factor for dot sizes in the dot plot. Default 8
+#' @param species `"mouse"` or `"human"`; selects the gene-description table and the enrichment
+#'   databases. Default `getOption("scAnalysisToolkit.species", "mouse")`
 #' @param ... Additional arguments passed to ClusterProfiler analysis
 #'
 #' @return List with elements:
@@ -188,7 +196,8 @@ annotate_seurat_with_SingleR_Eduard <- function(
 #'   \item{top100}{Data frame; top 100 markers per cluster}
 #'
 #' @export
-top_genes_per_cluster <- function (seurat, n_genes_to_plot = 3, grouping_var = 'seurat_clusters', object_annotations = '', tables_path = 'results/tables/', figures_path = 'results/figures/', results_path = 'results/', run_pathway_enrichment = NULL, n_genes_for_enrichment = 100, filter_ig = FALSE, filter_tcr = FALSE, flip_axes = TRUE, dot_scale = 8, ...) {
+top_genes_per_cluster <- function (seurat, n_genes_to_plot = 3, grouping_var = 'seurat_clusters', object_annotations = '', tables_path = 'results/tables/', figures_path = 'results/figures/', results_path = 'results/', run_pathway_enrichment = NULL, n_genes_for_enrichment = 100, filter_ig = FALSE, filter_tcr = FALSE, flip_axes = TRUE, dot_scale = 8, species = getOption("scAnalysisToolkit.species", "mouse"), ...) {
+    info <- species_info(species)
 
     sequential_palette_dotplot <- grDevices::hcl.colors(n = 20,'YlGn',rev = T)
 
@@ -202,7 +211,7 @@ top_genes_per_cluster <- function (seurat, n_genes_to_plot = 3, grouping_var = '
         message("Filtering out Ig genes from FindAllMarkers results...")
         n_before <- nrow(seurat.markers)
         seurat.markers <- seurat.markers |>
-            filter(!str_detect(.data$gene, "^Igh|^Igl|^Igk"))
+            filter(!str_detect(.data$gene, ig_gene_pattern()))
         n_after <- nrow(seurat.markers)
         message(sprintf("Removed %d Ig genes (%d -> %d markers)", n_before - n_after, n_before, n_after))
     }
@@ -212,7 +221,7 @@ top_genes_per_cluster <- function (seurat, n_genes_to_plot = 3, grouping_var = '
         message("Filtering out TCR genes from FindAllMarkers results...")
         n_before <- nrow(seurat.markers)
         seurat.markers <- seurat.markers |>
-            filter(!str_detect(.data$gene, "^Trav|^Trbv|^Trdv|^Trgv|^Traj|^Trbj|^Trdj|^Trgj|^Trac|^Trbc|^Trdc|^Trgc"))
+            filter(!str_detect(.data$gene, tcr_gene_pattern()))
         n_after <- nrow(seurat.markers)
         message(sprintf("Removed %d TCR genes (%d -> %d markers)", n_before - n_after, n_before, n_after))
     }
@@ -223,7 +232,7 @@ top_genes_per_cluster <- function (seurat, n_genes_to_plot = 3, grouping_var = '
 
     #Add gene annotations:
     seurat.markers <- seurat.markers |>
-                    left_join(y= unique(annotations[,c('gene_name', 'description')]),
+                    left_join(y= unique(info$gene_annotations[,c('gene_name', 'description')]),
                         by = c('gene' = 'gene_name')) 
 
     
@@ -322,7 +331,7 @@ top_genes_per_cluster <- function (seurat, n_genes_to_plot = 3, grouping_var = '
             metascape_results <- Metascape_functional_analysis_cluster_identification(seurat, top_for_enrichment, identities = 'seurat_clusters', path=results_path, object_annotations = object_annotations)
         }
         if ('ClusterProfiler' %in% run_pathway_enrichment) {
-            ClusterProfiler_results <- pathway_functional_analysis_cluster_identification(seurat, seurat.markers, path=results_path, object_annotations = object_annotations, top_gene_number = n_genes_for_enrichment, ...)
+            ClusterProfiler_results <- pathway_functional_analysis_cluster_identification(seurat, seurat.markers, path=results_path, object_annotations = object_annotations, top_gene_number = n_genes_for_enrichment, species = species, ...)
         }
 
     }

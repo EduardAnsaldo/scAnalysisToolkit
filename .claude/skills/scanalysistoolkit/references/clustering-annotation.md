@@ -16,8 +16,8 @@ perform_seurat_clustering(seurat, npcs = 100, dimensions = 30, k_param = 20,
     verbose = FALSE, selected_resolution = NULL, object_annotations = 'full_object',
     figures_path = NULL, quiet_vdj = FALSE, integrate_rna = FALSE,
     integration_column = 'Origin', vars_to_regress = NULL, regress_cell_cycle = FALSE,
-    cell_cycle_species = 'mouse', plot_cell_cycle_umap = TRUE,
-    algorithm = 4, cluster_random_seed = seed)
+    cell_cycle_species = species, plot_cell_cycle_umap = TRUE,
+    algorithm = 4, cluster_random_seed = seed, species = getOption('scAnalysisToolkit.species', 'mouse'))
 ```
 
 SCTransform → PCA → UMAP → `FindNeighbors` → `FindClusters` at every resolution. Use this rather than
@@ -61,8 +61,11 @@ when `selected_resolution` is supplied.
 **Gotchas.**
 - The roxygen says `filter_variable` defaults to `FALSE`; the real default is `NULL` and the guard is
   `!is.null()`. Passing `FALSE` enters the branch and stops with *"keep_values must be provided"*.
-- `quiet_vdj = TRUE` drops variable features matching the **unanchored** pattern
-  `"Igh|Igl|Igk|Tra|Trb|Trd|Trg"`, so it also removes genes like `Trap1` and `Trak2`.
+- `quiet_vdj = TRUE` drops variable features starting `Igh`/`Igk`/`Igl` or a TCR V/J/C prefix
+  (`Trav`, `Trbj`, `Trgc`, …), in either case, so it works on human symbols too. In 0.13.0 and earlier the
+  pattern was unanchored and also removed genes like `Trap1` and `Trak2`.
+- `cell_cycle_species` only affects which casing is tried first: Seurat's `CellCycleScoring` falls
+  back to case-insensitive matching (with a warning), so scores are the same either way.
 - The resolution grid is printed as a side effect as well as returned, so it appears even if you
   discard it.
 
@@ -169,7 +172,7 @@ top_genes_per_cluster(seurat, n_genes_to_plot = 3, grouping_var = 'seurat_cluste
     object_annotations = '', tables_path = 'results/tables/',
     figures_path = 'results/figures/', results_path = 'results/',
     run_pathway_enrichment = NULL, n_genes_for_enrichment = 100, filter_ig = FALSE,
-    filter_tcr = FALSE, flip_axes = TRUE, dot_scale = 8, ...)
+    filter_tcr = FALSE, flip_axes = TRUE, dot_scale = 8, species = getOption('scAnalysisToolkit.species', 'mouse'), ...)
 ```
 
 ⚠️ **`grouping_var` here is a quoted string** — the opposite convention from `extract_cell_counts()`.
@@ -185,8 +188,8 @@ top_genes_per_cluster(seurat, n_genes_to_plot = 3, grouping_var = 'seurat_cluste
 
 **Preconditions.** `FindAllMarkers` runs on the **current `DefaultAssay` as-is** — no assay is set and
 **`PrepSCTFindMarkers()` is not called**, so run it first when grouping by a custom or subclustered
-variable on an SCT object with several models. Joins the internal **mouse** `annotations` table for
-gene descriptions.
+variable on an SCT object with several models. Joins the internal gene-description table for
+`species` (mouse or human Ensembl).
 
 **Gotchas.**
 - `run_pathway_enrichment` here is a character vector matched with `%in%` (e.g.
@@ -201,9 +204,9 @@ gene descriptions.
 ## `annotate_seurat_with_SingleR_Eduard()`
 
 ```r
-annotate_seurat_with_SingleR_Eduard(seurat, local_path, database = c('ImmGen'),
+annotate_seurat_with_SingleR_Eduard(seurat, local_path, database = NULL,
     annotation_basis = c('cluster_fine', 'cell_coarse', 'cell_fine'),
-    split_by_groups = TRUE)
+    split_by_groups = TRUE, species = getOption('scAnalysisToolkit.species', 'mouse'))
 ```
 
 ⚠️ **The defaults are unusable.** `annotation_basis` defaults to a length-3 vector and the dispatch is
@@ -228,8 +231,9 @@ it**. Returns the Seurat object.
 `DefaultAssay(seurat) <- 'SCT'`, which errors without one. A `umap` reduction. Needs `SingleR` and
 `celldex`.
 
-**Mouse immune only** — `celldex::ImmGenData()`. For human, call `SingleR`/`celldex` directly with
-`HumanPrimaryCellAtlasData` or `MonacoImmuneData`.
+**References.** `database` is `'ImmGen'` (mouse immune, `celldex::ImmGenData()`),
+`'HumanPrimaryCellAtlas'` or `'MonacoImmune'` (human). `NULL` picks ImmGen for mouse and
+HumanPrimaryCellAtlas for human. The celldex reference is downloaded on first use.
 
 **Writes** one or two PDFs into `local_path` per call, e.g.
 `UMAP_cluster_SingleR_annotations_coarse.pdf` (8×5) and `..._by_group.pdf` (10×5). The `cell_fine`

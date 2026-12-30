@@ -34,6 +34,8 @@
 #'   Default c()
 #' @param exclude_vdj Logical; if TRUE, also exclude VDJ (immunoglobulin and T-cell
 #'   receptor) genes. Default FALSE
+#' @param species `"mouse"` or `"human"`; selects the gene-description table and the sex-chromosome
+#'   genes. Default `getOption("scAnalysisToolkit.species", "mouse")`
 #' @param ... Additional arguments (unused)
 #'
 #' @return List with elements:
@@ -53,7 +55,8 @@ pseudobulk_de <- function(scRNAseq, comparison, group1, group2, cluster = 'all_c
                           group2_parameter_2 = NULL, contrast = NULL, shrink_type = NULL,
                           FC_threshold = 0.3, p_value_threshold = 0.05,
                           expression_threshold_for_gene_list = 20, minimum_cell_number = 10,
-                          genes_to_exclude = c(), exclude_vdj = FALSE, ...) {
+                          genes_to_exclude = c(), exclude_vdj = FALSE, species = getOption("scAnalysisToolkit.species", "mouse"), ...) {
+    info <- species_info(species)
 
     # Subset seurat object
     scRNAseq <- subset(scRNAseq, subset = (str_detect(!!as.name(comparison), group1) | str_detect(!!as.name(comparison), group2)))
@@ -296,7 +299,7 @@ pseudobulk_de <- function(scRNAseq, comparison, group1, group2, cluster = 'all_c
     # Add gene annotations
     results <- results |>
         rownames_to_column('genes') |>
-        left_join(y = unique(annotations[, c('gene_name', 'description')]),
+        left_join(y = unique(info$gene_annotations[, c('gene_name', 'description')]),
                  by = c('genes' = 'gene_name')) |>
         left_join(y = normalized_counts, by = c('genes' = 'genes'))
 
@@ -355,13 +358,15 @@ pseudobulk_de <- function(scRNAseq, comparison, group1, group2, cluster = 'all_c
 #' @param p_value_threshold Numeric; adjusted p-value threshold. Default 0.05
 #' @param min_fraction Numeric; minimum fraction of cells expressing a gene. Default 0.01
 #' @param minimum_cell_number Integer; minimum cells required per group. Default 30
-#' @param exclude_sex_chr_genes Logical; if TRUE, removes mouse sex chromosome genes
+#' @param exclude_sex_chr_genes Logical; if TRUE, removes sex chromosome genes (Xist, Ddx3y, ... for the chosen species)
 #'   from results to avoid false positives from sex imbalance. Default FALSE
 #' @param genes_to_exclude Character vector of regular expressions; genes matching any
 #'   pattern are excluded from results. Plain gene names work as literal patterns.
 #'   Default c()
 #' @param exclude_vdj Logical; if TRUE, also exclude VDJ (immunoglobulin and T-cell
 #'   receptor) genes. Default FALSE
+#' @param species `"mouse"` or `"human"`; selects the gene-description table and the sex-chromosome
+#'   genes. Default `getOption("scAnalysisToolkit.species", "mouse")`
 #' @param ... Additional arguments (unused)
 #'
 #' @return List with elements:
@@ -376,7 +381,8 @@ DEG_FindMarkers_RNA_assay_de <- function(scRNAseq, comparison, group1, group2,
                                          FC_threshold = 0.3, p_value_threshold = 0.05,
                                          min_fraction = 0.01, minimum_cell_number = 30,
                                          exclude_sex_chr_genes = FALSE,
-                                         genes_to_exclude = c(), exclude_vdj = FALSE, ...) {
+                                         genes_to_exclude = c(), exclude_vdj = FALSE, species = getOption("scAnalysisToolkit.species", "mouse"), ...) {
+    info <- species_info(species)
 
     # Set Paths
     gene_lists_path <- here::here(path, 'gene_lists')
@@ -434,18 +440,13 @@ DEG_FindMarkers_RNA_assay_de <- function(scRNAseq, comparison, group1, group2,
                         pvalue = "p_val"
                     ) |>
                     mutate(log2FoldChange = .data$log2FoldChange * -1) |>
-                    left_join(y = unique(annotations[, c('gene_name', 'description')]),
+                    left_join(y = unique(info$gene_annotations[, c('gene_name', 'description')]),
                              by = c('genes' = 'gene_name')) |>
                     left_join(y = counts_CPM, by = c('genes' = 'gene'))
 
     # Remove sex chromosome genes if requested
     if (exclude_sex_chr_genes) {
-        sex_chr_genes <- c(
-            # Y chromosome genes (male-specific)
-            'Ddx3y', 'Eif2s3y', 'Kdm5d', 'Uty', 'Zfy1', 'Zfy2',
-            # X chromosome genes (enriched in females)
-            'Xist', 'Tsix', 'Ddx3x', 'Eif2s3x', 'Kdm5c', 'Kdm6a'
-        )
+        sex_chr_genes <- info$sex_chr_genes
         n_removed <- sum(results$genes %in% sex_chr_genes)
         if (n_removed > 0) {
             message('Removing ', n_removed, ' sex chromosome genes from results')
@@ -508,13 +509,15 @@ DEG_FindMarkers_RNA_assay_de <- function(scRNAseq, comparison, group1, group2,
 #' @param expression_threshold_for_gene_list Numeric; minimum average CPM for filtering.
 #'   Default 20
 #' @param minimum_cell_number Integer; minimum cells required per group. Default 30
-#' @param exclude_sex_chr_genes Logical; if TRUE, removes mouse sex chromosome genes
+#' @param exclude_sex_chr_genes Logical; if TRUE, removes sex chromosome genes (Xist, Ddx3y, ... for the chosen species)
 #'   from results to avoid false positives from sex imbalance. Default FALSE
 #' @param genes_to_exclude Character vector of regular expressions; genes matching any
 #'   pattern are excluded from results. Plain gene names work as literal patterns.
 #'   Default c()
 #' @param exclude_vdj Logical; if TRUE, also exclude VDJ (immunoglobulin and T-cell
 #'   receptor) genes. Default FALSE
+#' @param species `"mouse"` or `"human"`; selects the gene-description table and the sex-chromosome
+#'   genes. Default `getOption("scAnalysisToolkit.species", "mouse")`
 #' @param ... Additional arguments (unused)
 #'
 #' @return List with elements:
@@ -528,7 +531,8 @@ DEG_FindMarkers_SCT_assay_de <- function(scRNAseq, comparison, group1, group2, i
                                          cluster = 'all_clusters', path = './', FC_threshold = 0.3,
                                          p_value_threshold = 0.05, min_fraction = 0.01, expression_threshold_for_gene_list = 20,
                                          minimum_cell_number = 30, exclude_sex_chr_genes = FALSE,
-                                         genes_to_exclude = c(), exclude_vdj = FALSE, ...) {
+                                         genes_to_exclude = c(), exclude_vdj = FALSE, species = getOption("scAnalysisToolkit.species", "mouse"), ...) {
+    info <- species_info(species)
 
     # Set Paths
     gene_lists_path <- here::here(path, 'gene_lists')
@@ -588,18 +592,13 @@ DEG_FindMarkers_SCT_assay_de <- function(scRNAseq, comparison, group1, group2, i
             pvalue = "p_val"
         ) |>
         mutate(log2FoldChange = .data$log2FoldChange * -1) |>
-        left_join(y = unique(annotations[, c('gene_name', 'description')]),
+        left_join(y = unique(info$gene_annotations[, c('gene_name', 'description')]),
                  by = c('genes' = 'gene_name')) |>
         left_join(y = counts_CPM, by = c('genes' = 'gene'))
 
     # Remove sex chromosome genes if requested
     if (exclude_sex_chr_genes) {
-        sex_chr_genes <- c(
-            # Y chromosome genes (male-specific)
-            'Ddx3y', 'Eif2s3y', 'Kdm5d', 'Uty', 'Zfy1', 'Zfy2',
-            # X chromosome genes (enriched in females)
-            'Xist', 'Tsix', 'Ddx3x', 'Eif2s3x', 'Kdm5c', 'Kdm6a'
-        )
+        sex_chr_genes <- info$sex_chr_genes
         n_removed <- sum(results$genes %in% sex_chr_genes)
         if (n_removed > 0) {
             message('Removing ', n_removed, ' sex chromosome genes from results')
@@ -665,6 +664,8 @@ DEG_FindMarkers_SCT_assay_de <- function(scRNAseq, comparison, group1, group2, i
 #'   Default c()
 #' @param exclude_vdj Logical; if TRUE, also exclude VDJ (immunoglobulin and T-cell
 #'   receptor) genes. Default FALSE
+#' @param species `"mouse"` or `"human"`; selects the gene-description table and the sex-chromosome
+#'   genes. Default `getOption("scAnalysisToolkit.species", "mouse")`
 #' @param ... Additional arguments (unused)
 #'
 #' @return List with elements:
@@ -678,7 +679,8 @@ bulk_analysis_de <- function(counts_table, comparison = 'Groups', group1, group2
                              cluster = '', path = './', FC_threshold = 0.3,
                              p_value_threshold = 0.05,
                              expression_threshold_for_gene_list = 20,
-                             genes_to_exclude = c(), exclude_vdj = FALSE, ...) {
+                             genes_to_exclude = c(), exclude_vdj = FALSE, species = getOption("scAnalysisToolkit.species", "mouse"), ...) {
+    info <- species_info(species)
 
     # Set Paths
     gene_lists_path <- here::here(path, 'gene_lists')
@@ -762,7 +764,7 @@ bulk_analysis_de <- function(counts_table, comparison = 'Groups', group1, group2
     # Add gene annotations
     results <- results |>
                     rownames_to_column('genes') |>
-                    left_join(y = unique(annotations[, c('gene_name', 'description')]),
+                    left_join(y = unique(info$gene_annotations[, c('gene_name', 'description')]),
                              by = c('genes' = 'gene_name')) |>
                     left_join(y = normalized_counts, by = c('genes' = 'genes'))
 

@@ -1,4 +1,4 @@
-# scAnalysisToolkit (development version)
+# scAnalysisToolkit 0.14.0
 
 * cNMF and Metascape support are removed: `run_cnmf_results()`, `Metascape_overrepresentation_analysis()`,
   `Metascape_functional_analysis()` and `Metascape_functional_analysis_cluster_identification()` are
@@ -13,6 +13,8 @@
 * `DEG_FindMarkers_SCT_assay()` and `DEG_FindMarkers_RNA_assay()` are replaced by
   `DEG_FindMarkers(assay = 'SCT')` / `DEG_FindMarkers(assay = 'RNA')`, and their cores by
   `DEG_FindMarkers_de()`. The Wilcoxon wrappers' unused `expression_threshold_for_gene_list` is gone.
+
+* `pseudobulk_de()` and `bulk_analysis_de()` no longer take `...`; an extra argument is now an error.
 
 * `run_DEG_functional_analysis()` and `run_overrepresentation_analysis()` are removed; call
   `pathway_functional_analysis()` or `pathway_overrepresentation_analysis()` directly.

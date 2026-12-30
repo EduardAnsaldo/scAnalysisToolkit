@@ -10,20 +10,18 @@ run_DEG_functional_analysis(results, method = NULL, ...)
 \item{results}{Data frame; differential expression results containing gene names
 and statistics (typically from DE analysis functions)}
 
-\item{method}{Character vector; analysis method(s) to run. Options: 'ClusterProfiler',
-'Metascape'. Can specify up to 2 methods. If NULL or empty,
-returns invisible(NULL). Default NULL}
+\item{method}{Character; \code{'ClusterProfiler'} to run the analysis, or NULL to skip it.
+\code{'Metascape'} was removed in 0.14.0 and now errors. Default NULL}
 
-\item{...}{Additional arguments passed to the specific analysis functions
+\item{...}{Additional arguments passed to \code{pathway_functional_analysis()}
 (e.g., grouping_var, path, FC_threshold, pathways_of_interest)}
 }
 \value{
-If single method: results from that method. If multiple methods: named list
-with results from each method. If method is NULL: invisible(NULL)
+The result of \code{pathway_functional_analysis()}, or invisible(NULL) when
+\code{method} is NULL
 }
 \description{
 Dispatcher function that performs functional pathway analysis on differential
-expression results using one or more methods. Supports ClusterProfiler (GO/KEGG)
-and Metascape web-based analysis. Automatically calls the appropriate
-analysis function based on method selection.
+expression results with ClusterProfiler (MSigDB collections), via
+\code{pathway_functional_analysis()}.
 }

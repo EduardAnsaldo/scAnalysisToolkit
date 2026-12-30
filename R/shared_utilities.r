@@ -559,39 +559,29 @@ validate_contrast_coefs <- function(contrast, dds) {
     invisible(NULL)
 }
 
-#' Run Standard Pathway Enrichment Analysis
+#' Validate an enrichment method argument
 #'
-#' Executes Metascape functional analysis and optional pathway-specific
-#' analysis on differential expression results.
+#' `'ClusterProfiler'` is the only enrichment backend. Stops with a pointed message for anything
+#' else, so notebooks still passing `'Metascape'` (removed in 0.14.0) fail loudly instead of
+#' silently skipping enrichment.
 #'
-#' @param results Data frame; differential expression results
-#' @param run_pathway_enrichment Logical; whether to run enrichment
-#' @param pathways_of_interest Character vector; specific pathways to analyze
-#' @param cluster Character; cluster identifier
-#' @param path Character; output directory path
-#' @param group1 Character; first comparison group
-#' @param group2 Character; second comparison group
-#' @param comparison Character; comparison metadata column name
-#' @param FC_threshold Numeric; fold change threshold
+#' @param method Character vector of requested methods
 #'
-#' @return NULL (invisibly); creates output files
+#' @return NULL (invisibly)
 #'
-run_standard_enrichment <- function(results, run_pathway_enrichment,
-                                    pathways_of_interest = NULL, cluster, path,
-                                    group1, group2, comparison = NULL, FC_threshold) {
-    if (!run_pathway_enrichment) return(invisible(NULL))
-
-    Metascape_functional_analysis(results, grouping_var = cluster,
-                                  group1 = group1, group2 = group2,
-                                  path = path, FC_threshold = FC_threshold)
-
-    if (!is.null(pathways_of_interest) && !is.null(comparison)) {
-        pathways_of_interest_analysis(results = results,
-                                     pathways_of_interest = pathways_of_interest,
-                                     cluster = cluster, path = path,
-                                     group1 = group1, group2 = group2,
-                                     comparison = comparison)
+#' @noRd
+check_enrichment_method <- function(method) {
+    if (isFALSE(method)) return(invisible(NULL))  # FALSE means skip, like NULL
+    unsupported <- setdiff(method, 'ClusterProfiler')
+    if ('Metascape' %in% unsupported) {
+        stop("Metascape support was removed in scAnalysisToolkit 0.14.0; use 'ClusterProfiler'.",
+             call. = FALSE)
     }
+    if (length(unsupported) > 0) {
+        stop("Unknown enrichment method: ", paste(unsupported, collapse = ', '),
+             ". Use 'ClusterProfiler' or NULL.", call. = FALSE)
+    }
+    invisible(NULL)
 }
 
 #' Plot Scatter and Volcano Plots for Gene Lists

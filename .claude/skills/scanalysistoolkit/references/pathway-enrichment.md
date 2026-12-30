@@ -7,13 +7,12 @@ All arguments are **quoted strings**; nothing here uses `rlang` embrace.
 
 ---
 
-## Three backends
+## Two backends
 
 | | engine | gene sets | reachable from a dispatcher |
 |---|---|---|---|
 | `pathway_*` | `clusterProfiler::enricher` / `GSEA` | MSigDB for `species` — mouse: MH, M2:CP:BIOCARTA, M2:CP:REACTOME, M2:CP:WIKIPATHWAYS, M5:GO:BP; human: H, C2:CP:BIOCARTA, C2:CP:REACTOME, C2:CP:WIKIPATHWAYS, C5:GO:BP | yes — `method = 'ClusterProfiler'` |
 | `GO_*` | `clusterProfiler::enrichGO` / `gseGO` | `org.Mm.eg.db` / `org.Hs.eg.db` by `species`, `keyType = 'SYMBOL'` | **no** |
-| `Metascape_*` | the external `msbio` CLI | Metascape's own | yes — `method = 'Metascape'` |
 
 Two differences that bite:
 
@@ -21,11 +20,6 @@ Two differences that bite:
   **`GO_*` takes gene symbols directly** — do not pre-convert for it.
 - **`GO_*` is unreachable from `run_DEG_functional_analysis()` / `run_overrepresentation_analysis()`.**
   `method = 'ClusterProfiler'` routes to the *MSigDB* family. To use GO, call it directly.
-
-⚠️ **Metascape is hard-coded to human.** It shells out with `--source_tax_id 9606 --target_tax_id 9606`
-whatever `species` is set to. It also needs a local msbio v3-2 install at
-`~/msbio_v3-2/`, writes gene lists into `~/msbio_v3-2/data/…`, copies results back, then deletes that
-directory. `system()` failures are not checked.
 
 ---
 
@@ -36,16 +30,16 @@ run_DEG_functional_analysis(results, method = NULL, ...)
 run_overrepresentation_analysis(genes, method = NULL, ...)
 ```
 
-`method = NULL` (the default everywhere) returns `invisible(NULL)` immediately — no enrichment. Valid
-values are `'ClusterProfiler'`, `'Metascape'`, or both; `match.arg` partial-matches, and more than two
-is an error. **`TRUE` is not valid** and errors in `match.arg`.
+`method = NULL` (the default everywhere) returns `invisible(NULL)` immediately — no enrichment. The only
+valid value is `'ClusterProfiler'`, spelled out in full (no partial matching). `'Metascape'` was removed
+in 0.14.0 and stops with an error saying so; `TRUE` or any other value errors too.
 
-One method returns that method's own value unwrapped; two returns a list named by method.
+The dispatcher returns the backend's own value unwrapped.
 
-- `run_DEG_functional_analysis` → `pathway_functional_analysis()` or `Metascape_functional_analysis()`.
+- `run_DEG_functional_analysis` → `pathway_functional_analysis()`.
 - `run_overrepresentation_analysis` → `pathway_overrepresentation_analysis()` (with `genes` binding
-  positionally to `significant_genes`, so you must supply `all_genes` and `local_path` through `...`)
-  or `Metascape_overrepresentation_analysis()`. Only the Metascape branch prints.
+  positionally to `significant_genes`, so you must supply `all_genes` and `local_path` through `...`).
+  It does not print.
 
 ---
 
@@ -65,9 +59,6 @@ GO_overrepresentation_analysis(significant_genes, all_genes, local_path, ontolog
     levels_to_drop = c(), simplify_function = min, simplify_by = 'p.adjust',
     simplify_terms = TRUE, run_network = FALSE, network_n_terms = 100,
     nterms_to_plot = 50, font_size = 8, species = getOption('scAnalysisToolkit.species', 'mouse'), ...)
-
-Metascape_overrepresentation_analysis(significant_genes_FC_ordered, local_path, group,
-    grouping_var, nterms_to_plot_metascape = 12, filename = '', ...)
 ```
 
 Note `minGSSize` is **4** for the MSigDB entry point and **5** for the others.
@@ -86,15 +77,13 @@ It returns a placeholder with all three attributes `NULL`, and writes no CSV, wh
 `length(significant_genes) <= 4` or when ≤ 4 symbols survive Entrez mapping. It never prints.
 
 `GO_overrepresentation_analysis()` returns nothing useful and **always prints** its dotplot.
-`Metascape_overrepresentation_analysis()` returns a ggplot and never prints.
 
 **Files.** All into `local_path`, which must already exist.
 
 | function | writes |
 |---|---|
-| `pathway_overrepresentation_analysis` | `<filename>Pathway_OverRepresentation_analysis_results.csv`; `<filename>_Pathway_enrichment_analysis_metascape.pdf` (6×6) only when `nrow > 1` — the "metascape" in that name is a copy-paste artefact, this is the MSigDB bar plot |
+| `pathway_overrepresentation_analysis` | `<filename>Pathway_OverRepresentation_analysis_results.csv`; `<filename>_Pathway_enrichment_analysis.pdf` (6×6) only when `nrow > 1` (named `…_metascape.pdf` in 0.13.0 and earlier) |
 | `GO_overrepresentation_analysis` | `<filename>GO_OverRepresentation_analysis_results_<ontology>.csv`; plus `…_filtered_…csv` and `<filename>GO overrepresentation_analysis_dotplot_<ontology>.pdf` (10×18) when `nrow > 1` — **note the literal space** in that filename |
-| `Metascape_overrepresentation_analysis` | `<filename>__Pathway_enrichment_analysis_metascape.pdf` (6×6, double underscore with the default `filename = ''`), plus everything msbio copies back |
 
 With `collapse_redundancy = TRUE` and `nrow > 1`, `pathway_overrepresentation_analysis` also writes
 `<filename>Pathway_redundancy_clusters_barplot.pdf` (8×6),
@@ -168,9 +157,6 @@ pathway_functional_analysis(results, grouping_var, path = './', FC_threshold = 0
 GO_functional_analysis(results, grouping_var, path = './', FC_threshold = 0.3,
     p_value_threshold = 0.05, group1 = '', group2 = '', run_GSEA = FALSE,
     top_n_genes = NULL, ...)
-
-Metascape_functional_analysis(results, grouping_var, group2, group1, path = './',
-    FC_threshold, p_value_threshold = 0.05, top_n_genes = NULL, file_suffix = '', ...)
 ```
 
 These split `results` into UP and DOWN by `FC_threshold` and run over-representation on each.
@@ -178,17 +164,13 @@ These split `results` into UP and DOWN by `FC_threshold` and run over-representa
 ⚠️ **`grouping_var` here is not a column name.** It is free text pasted into the output directory
 name — normally the cell type or cluster label.
 
-⚠️ In `Metascape_functional_analysis()`, `FC_threshold` is **required despite sitting after an
-argument with a default**, as are `group2` and `group1`.
-
 **`pathway_functional_analysis()` returns an 8-element list:** `plot_up`, `plot_down`, `results_up`,
 `results_down`, `redundancy_up`, `redundancy_down`, `redundancy_plots_up`, `redundancy_plots_down`.
 The four redundancy elements are `NULL` unless `collapse_redundancy = TRUE`. It **prints `plot_up` and
 `plot_down` only when `collapse_redundancy = FALSE`** — in redundancy mode nothing is printed at all.
 
 `GO_functional_analysis()` returns `NULL`, always prints, and has **no `file_suffix` and no
-`collapse_redundancy`**. `Metascape_functional_analysis()` prints both directions unconditionally and
-has no useful return.
+`collapse_redundancy`**.
 
 ⚠️ **Directories are recreated destructively** via `create_analysis_directory()`, which calls
 `unlink()` first:
@@ -197,7 +179,6 @@ has no useful return.
 |---|---|
 | `pathway_functional_analysis` | `<path>/Pathway_functional_analysis_UP_in_<group2>_<grouping_var><file_suffix>` + `group1` twin |
 | `GO_functional_analysis` | `<path>/GO_functional_analysis_UP_in_<group2>_<grouping_var>` + twin — no suffix available |
-| `Metascape_functional_analysis` | `<path>/Functional_analysis_metascape_UP_in_<g2>_<gv><file_suffix>` and `…_DOWN_in<g1>_<gv><file_suffix>` (missing `_` after `DOWN_in`) |
 
 `topics` is not a formal of `pathway_functional_analysis()` — it rides through `...` into
 `pathway_overrepresentation_analysis()`. With `run_GSEA = TRUE`, both directions are handed the whole
@@ -213,21 +194,13 @@ pathway_functional_analysis_cluster_identification(scRNAseq, results, path = './
 
 GO_functional_analysis_cluster_identification(scRNAseq, results, path = './',
     object_annotations = '', top_gene_number = 50, ...)
-
-Metascape_functional_analysis_cluster_identification(seurat, results,
-    identities = 'seurat_clusters', path = './', object_annotations = '', ...)
 ```
 
 `results` is `FindAllMarkers()` output — needs `cluster`, `gene`, `avg_log2FC`, `p_val_adj`.
 `scRNAseq[['RNA']]` supplies the universe via `Features()`.
 
 The MSigDB version returns a ggplot, or a patchwork with `per_cluster = TRUE` (only that branch
-prints). The GO version returns the dotplot and does not print, and has no `per_cluster`. The
-Metascape version returns a patchwork and prints it.
-
-⚠️ The Metascape version coerces `results$cluster` with `forcats::fct_inseq()`, so **cluster labels
-must be numeric-like** — `"CD8 T"` errors. Its `seurat` and `identities` arguments are accepted but
-never used, and every cluster incurs a full msbio round trip.
+prints). The GO version returns the dotplot and does not print, and has no `per_cluster`.
 
 ---
 

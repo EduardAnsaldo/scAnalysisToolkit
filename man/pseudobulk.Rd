@@ -73,8 +73,8 @@ for filtering gene lists. Default 20}
 
 \item{minimum_cell_number}{Integer; minimum cells required per group. Default 10}
 
-\item{run_pathway_enrichment}{Character; method for pathway enrichment ('Metascape',
-'ClusterProfiler', or NULL). Default NULL}
+\item{run_pathway_enrichment}{Character; \code{'ClusterProfiler'} to run pathway enrichment, or NULL
+to skip it. Default NULL}
 
 \item{collapse_redundancy}{Logical; when pathway enrichment runs with 'ClusterProfiler',
 additionally collapse the enriched terms into non-redundant gene-overlap clusters with

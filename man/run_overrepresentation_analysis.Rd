@@ -9,20 +9,19 @@ run_overrepresentation_analysis(genes, method = NULL, ...)
 \arguments{
 \item{genes}{Character vector; gene symbols to test for enrichment}
 
-\item{method}{Character vector; analysis method(s) to run. Options: 'ClusterProfiler',
-'Metascape'. Can specify up to 2 methods. If NULL or empty,
-returns invisible(NULL). Default NULL}
+\item{method}{Character; \code{'ClusterProfiler'} to run the analysis, or NULL to skip it.
+\code{'Metascape'} was removed in 0.14.0 and now errors. Default NULL}
 
-\item{...}{Additional arguments passed to the specific analysis functions
-(e.g., all_genes, local_path, ontology, organism)}
+\item{...}{Additional arguments passed to \code{pathway_overrepresentation_analysis()}
+(e.g., all_genes, local_path)}
 }
 \value{
-If single method: results from that method. If multiple methods: named list
-with results from each method. If method is NULL: invisible(NULL)
+The result of \code{pathway_overrepresentation_analysis()}, or invisible(NULL)
+when \code{method} is NULL
 }
 \description{
 Dispatcher function that performs overrepresentation analysis (enrichment) on a
-gene list using one or more methods. Supports ClusterProfiler (GO/KEGG)
-and Metascape web-based analysis. Tests which biological pathways/processes are
-statistically enriched in the gene list compared to a background.
+gene list with ClusterProfiler (MSigDB collections), via
+\code{pathway_overrepresentation_analysis()}. Tests which biological pathways/processes
+are statistically enriched in the gene list compared to a background.
 }

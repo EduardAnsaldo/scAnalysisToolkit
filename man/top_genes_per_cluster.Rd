@@ -40,8 +40,8 @@ Default ''}
 
 \item{results_path}{Character; path for pathway enrichment results. Default 'results/'}
 
-\item{run_pathway_enrichment}{Character vector; enrichment methods to run
-('Metascape', 'ClusterProfiler', or NULL). Default NULL}
+\item{run_pathway_enrichment}{Character; \code{'ClusterProfiler'} to run enrichment, or NULL to
+skip it. \code{'Metascape'} was removed in 0.14.0 and now errors. Default NULL}
 
 \item{n_genes_for_enrichment}{Integer; number of top marker genes per cluster to use
 for pathway enrichment analysis. Default 100}
@@ -66,7 +66,6 @@ databases. Default \code{getOption("scAnalysisToolkit.species", "mouse")}}
 List with elements:
 \item{plot}{ggplot; dot plot of top marker genes}
 \item{ClusterProfiler_results}{ClusterProfiler enrichment results or NULL}
-\item{metascape_results}{Metascape enrichment results or NULL}
 \item{topn}{Data frame; top n markers per cluster}
 \item{top100}{Data frame; top 100 markers per cluster}
 }
@@ -74,5 +73,5 @@ List with elements:
 Identifies marker genes for each cluster using Seurat's FindAllMarkers and
 generates a dot plot visualization. Saves ranked gene lists (top 10, 50, 100)
 to TSV files and optionally performs pathway enrichment analysis using
-Metascape and/or ClusterProfiler.
+ClusterProfiler.
 }

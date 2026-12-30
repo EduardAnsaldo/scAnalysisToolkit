@@ -1,4 +1,4 @@
-# Cell–cell communication, cNMF, pseudotime and utilities
+# Cell–cell communication, pseudotime and utilities
 
 **Shared contract for this file.** All arguments are **quoted strings**. Two of these functions have
 surprising return values — `run_cellchat_analysis()` returns `NULL`, and `create_analysis_directory()`
@@ -84,53 +84,6 @@ continuous `color.heatmap` ramp is used.
 
 Convenient property: it only reads S4 slots and never calls CellChat functions, so it works on a saved
 CellChat object without CellChat attached — provided the class definition can be loaded.
-
----
-
-## `run_cnmf_results()`
-
-```r
-run_cnmf_results(seurat, data_dir, runname, k_used = 6, local_density_threshold = 0.1,
-    do_cnmf = TRUE, sequential_palette = NULL, sequential_palette_dotplot = NULL,
-    color_palette = NULL,
-    output_path = here::here('results', 'cNMF', runname, 'outputs'),
-    object_annotations = '', top_n = 100, topn_plot = 6,
-    run_pathway_enrichment = NULL, species = getOption('scAnalysisToolkit.species', 'mouse'), ...)
-```
-
-Loads a finished cNMF run onto a Seurat object and produces program plots.
-
-⚠️ **`do_cnmf = TRUE` shells out**: `conda run -n cNMF cnmf consensus --output-dir <data_dir> …`. That
-requires a conda environment literally named **`cNMF`** with the `cnmf` CLI on `PATH`, and the exit
-status is never checked. Set `do_cnmf = FALSE` when consensus has already been run.
-
-**Files it reads**, under `here::here(data_dir, runname, …)`, with the threshold rendered as
-`0.1` → `"0_1"`:
-
-- `<runname>.usages.k_<k_used>.dt_<dt>.consensus.txt` — cells × K
-- `<runname>.gene_spectra_score.k_<k_used>.dt_<dt>.txt` — K × genes
-- `<runname>.gene_spectra_tpm.k_<k_used>.dt_<dt>.txt` — read and then **never used**, but must exist
-
-⚠️ **Barcode alignment is unvalidated.** The usage file's row names must match `Cells(seurat)`
-exactly; a mismatch silently produces `NA` program scores.
-
-⚠️ **Metadata side effects.** The join happens twice, so `meta.data` ends up with **both**
-numerically-named columns (`"1"`, `"2"`, …) and `cNMF_program_1..K`. Any pre-existing column starting
-with a capital `X` is dropped.
-
-**Returns** `seurat`, `top_colnames_long`, `top_colnames`, `ORA_results`, `genes_score_table`,
-`spectra_score`.
-
-**Requires** an `RNA` assay and a metadata column literally named **`Groups`** (hard-coded violin
-`group.by`). Joins the internal gene-description table for `species`.
-
-**Writes** into `output_path` (created): `FeaturePlot_cNMF_k_<k>_<object_annotations>.pdf`,
-one `VlnPlot_<k><program>_by_group_<object_annotations>.pdf` per program, and
-`top50_per_gene_program_k_<k>.tsv` — **misnamed**, it holds `top_n` genes (default 100). The gene-loading
-heatmap is printed but **never saved**.
-
-**Gotchas.** The `'Metascape'` branch is entirely commented out, so that value runs nothing and
-returns `ORA_results = NULL`. `sequential_palette_dotplot` is in the signature but never used.
 
 ---
 

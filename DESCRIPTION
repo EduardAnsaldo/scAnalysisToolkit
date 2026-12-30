@@ -9,7 +9,7 @@ Description: Provides a comprehensive suite of analysis and visualization tools 
     type annotation with SingleR, differential expression analysis (pseudobulk,
     Wilcoxon, bulk RNA-seq), differential accessibility analysis, pathway enrichment,
     T-cell receptor repertoire analysis, cell-cell communication analysis with
-    CellChat, motif enrichment, cNMF gene program analysis, and advanced
+    CellChat, motif enrichment, and advanced
     visualizations including volcano plots, scatterplots, heatmaps, and circos
     diagrams. Designed to streamline end-to-end single-cell analysis with consistent
     analysis, visualization and automated output generation, enabling iterative
@@ -85,8 +85,7 @@ Suggests:
     org.Mm.eg.db,
     org.Hs.eg.db,
     future,
-    ggbeeswarm,
-    readxl
+    ggbeeswarm
 Remotes:
     buenrostrolab/FigR,
     caleblareau/BuenColors

@@ -5,11 +5,11 @@ description: >
   that calls it; when about to hand-roll Seurat, Signac, SingleR, DESeq2, clusterProfiler,
   scRepertoire or CellChat code for single-cell work, to check whether a wrapper already exists;
   or when a scAnalysisToolkit call errors, returns early, writes nothing, or prints nothing.
-  Covers all 77 exports — signatures, return shapes, required Seurat metadata columns,
+  Covers all 73 exports — signatures, return shapes, required Seurat metadata columns,
   bare-vs-quoted column arguments, the path/figures_path/tables_path disk-write contract,
   Suggests dependencies and version gating, across differential expression, pathway enrichment
   and redundancy collapse, clustering and annotation, TCR repertoire, ATAC differential
-  accessibility, motifs, FigR gene-regulatory networks, CellChat, cNMF and pseudotime. Do NOT
+  accessibility, motifs, FigR gene-regulatory networks, CellChat and pseudotime. Do NOT
   use to scaffold or fill an analysis .qmd or to drive an end-to-end pipeline (use
   scrnaseq-seurat-analysis), to develop the package itself, or for scanpy/Python workflows.
 version: 1.0.0
@@ -100,7 +100,7 @@ failure instead.
 `dir.create()`. The practical consequence: **running a DE wrapper twice into the same `path` deletes
 the first run's enrichment output** rather than merging. Enrichment directory names are built from
 one group name plus the cluster, so two contrasts sharing those collide. Only
-`pathway_functional_analysis()` and `Metascape_functional_analysis()` accept `file_suffix`, and only
+`pathway_functional_analysis()` accepts `file_suffix`, and only
 `pseudobulk()` passes one automatically (from `contrast_labels$file_tag`). Vary `cluster` or pass
 `file_suffix` explicitly for every other looped comparison.
 
@@ -127,13 +127,12 @@ under (`<path>/figures/`, `<path>/gene_lists/`). `figures_path`, `tables_path`, 
 once, or pass `species = "human"` to a call. The species picks the GO/MSigDB databases
 (`org.Mm.eg.db` / `org.Hs.eg.db`, MSigDB `MM` / `HS`), the gene-description table, the sex-chromosome
 genes, the cell-cycle genes and the default SingleR reference, in the DE, enrichment, marker,
-clustering, SingleR, cNMF and CellChat functions. **ATAC functions are mouse-only** (genome defaults
-`mm10` / `GRCm39`, mouse Ig regions, mouse peak descriptions). The Metascape family is hard-coded to
-human tax id 9606 whatever the species.
+clustering, SingleR and CellChat functions. **ATAC functions are mouse-only** (genome defaults
+`mm10` / `GRCm39`, mouse Ig regions, mouse peak descriptions).
 
 ## Function index
 
-77 exports plus one S3 method. Column two is what you would reach for it *for*.
+73 exports plus one S3 method. Column two is what you would reach for it *for*.
 
 ### Clustering and annotation — `references/clustering-annotation.md`
 
@@ -163,19 +162,20 @@ human tax id 9606 whatever the species.
 
 ### Pathway enrichment — `references/pathway-enrichment.md`
 
-Three backends × five analysis kinds. Pick the row, then the column.
+Two backends × five analysis kinds. Pick the row, then the column. (Metascape and cNMF were removed
+in 0.14.0.)
 
-| analysis kind | MSigDB (`pathway_*`) | GO (`GO_*`) | Metascape |
-|---|---|---|---|
-| over-representation, one gene list | `pathway_overrepresentation_analysis` | `GO_overrepresentation_analysis` | `Metascape_overrepresentation_analysis` |
-| over-representation, several lists | `pathway_overrepresentation_analysis_multiple_lists` | `GO_overrepresentation_analysis_multiple_lists` | — |
-| GSEA over a ranked table | `pathway_GSEA_analysis` | `GO_GSEA_analysis` | — |
-| both directions of a DE result | `pathway_functional_analysis` | `GO_functional_analysis` | `Metascape_functional_analysis` |
-| cluster-marker identification | `pathway_functional_analysis_cluster_identification` | `GO_functional_analysis_cluster_identification` | `Metascape_functional_analysis_cluster_identification` |
+| analysis kind | MSigDB (`pathway_*`) | GO (`GO_*`) |
+|---|---|---|
+| over-representation, one gene list | `pathway_overrepresentation_analysis` | `GO_overrepresentation_analysis` |
+| over-representation, several lists | `pathway_overrepresentation_analysis_multiple_lists` | `GO_overrepresentation_analysis_multiple_lists` |
+| GSEA over a ranked table | `pathway_GSEA_analysis` | `GO_GSEA_analysis` |
+| both directions of a DE result | `pathway_functional_analysis` | `GO_functional_analysis` |
+| cluster-marker identification | `pathway_functional_analysis_cluster_identification` | `GO_functional_analysis_cluster_identification` |
 
 | also here | |
 |---|---|
-| `run_DEG_functional_analysis()` | dispatcher — `method = 'ClusterProfiler'` routes to the **MSigDB** column, `'Metascape'` to Metascape. The `GO_*` column is **not reachable** from it |
+| `run_DEG_functional_analysis()` | dispatcher — `method = 'ClusterProfiler'` routes to the **MSigDB** column; `'Metascape'` now errors. The `GO_*` column is **not reachable** from it |
 | `run_overrepresentation_analysis()` | dispatcher for a bare gene list |
 | `plot_pathways_heatmap()`, `plot_pathways_heatmap2()` | z-scored expression heatmap of a pathway's genes (genes on x / samples on x) |
 | `set_enrichment_color_scale()`, `create_no_data_plot()` | the shared enrichment palette and the empty-result placeholder |
@@ -231,7 +231,6 @@ Three backends × five analysis kinds. Pick the row, then the column.
 |---|---|
 | `run_cellchat_analysis()` | cell–cell communication. **Returns `invisible(NULL)`** — pass `output_file` and `readRDS()` |
 | `netVisual_bubble_pathways()` | pathway-level communication bubble plot from a CellChat object |
-| `run_cnmf_results()` | load a finished cNMF run onto a Seurat object + program plots |
 | `plot_pseudotime_heatmap()` | cells × genes heatmap ordered by pseudotime |
 | `apply_integer_breaks()` | integer legend breaks on a `FeaturePlot_scCustom()` output |
 | `create_analysis_directory()` | a guaranteed-fresh output directory — **destructive**, see above |

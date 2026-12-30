@@ -40,7 +40,6 @@ confusing downstream failure.
 | `run_differential_accessibility(_FindMarkers)` | `comparison` |
 | `compare_motive_activity_pairwise`, `compare_DORC_scores_pairwise` | `identities` |
 | `analyze_figr_results` | `cluster_ident` |
-| `Metascape_functional_analysis_cluster_identification` | `identities` |
 | `run_cellchat_analysis` | `group_by` |
 | `plot_pseudotime_heatmap` | `pseudotime_col` |
 | `scatterplot` | `x_column`, `y_column` |
@@ -53,7 +52,7 @@ confusing downstream failure.
 - an **embraced bare column** in `extract_cell_counts`
 - a **quoted column name** in `top_genes_per_cluster`, `top_peaks_per_cluster` and the four heatmaps
 - a **free-text label**, never looked up as a column, in `pathway_functional_analysis`,
-  `GO_functional_analysis`, `Metascape_functional_analysis` and
+  `GO_functional_analysis` and
   `pathway_overrepresentation_analysis_multiple_lists` — it is only pasted into output directory and
   file names
 
@@ -72,7 +71,7 @@ plus enrichment directories. `figures_path`, `tables_path`, `results_path`, `loc
 
 | argument | default | functions |
 |---|---|---|
-| `path` | `'./'` | `pseudobulk(_de)`, `DEG_FindMarkers_*(_de)`, `bulk_analysis(_de)`, `run_differential_accessibility(_FindMarkers)`, `GO_functional_analysis(_cluster_identification)`, `pathway_functional_analysis(_cluster_identification)`, `Metascape_functional_analysis(_cluster_identification)` |
+| `path` | `'./'` | `pseudobulk(_de)`, `DEG_FindMarkers_*(_de)`, `bulk_analysis(_de)`, `run_differential_accessibility(_FindMarkers)`, `GO_functional_analysis(_cluster_identification)`, `pathway_functional_analysis(_cluster_identification)` |
 | `figures_path` | **required** | `extract_cell_counts`, `plot_clonal_repertoire`, `calculate_D50`, `create_V_J_chord_diagram`, `overlap_circos_and_tables`, `plot_deg_counts`, `compare_motive_activity_pairwise`, `compare_DORC_scores_pairwise` |
 | | `NULL` → all writes skipped | `perform_seurat_clustering`, `process_multimodal_seurat` |
 | | `'results/figures/'` | `top_peaks_per_cluster`; `top_genes_per_cluster` (**accepted but never used**) |
@@ -81,9 +80,8 @@ plus enrichment directories. `figures_path`, `tables_path`, `results_path`, `loc
 | `results_path` | `'results/'` | `top_genes_per_cluster`, `top_peaks_per_cluster` (passed on as enrichment `path`) |
 | | **required but unused** | `calculate_D50` |
 | | `'./'`, unused | `overlap_circos_and_tables` |
-| `local_path` | **required** | `annotate_seurat_with_SingleR_Eduard`, all six `*_overrepresentation_analysis*` |
+| `local_path` | **required** | `annotate_seurat_with_SingleR_Eduard`, the four `pathway_*` / `GO_*` `overrepresentation_analysis` functions |
 | `local_figures_path` | **required** | `scatterplot`, `volcano_plot` |
-| `output_path` | `here::here('results','cNMF',runname,'outputs')` | `run_cnmf_results` |
 | `output_dir` | `here::here('results/figr_plots')` | `analyze_figr_results` |
 | `output_file` | `NULL` | `run_cellchat_analysis` — a **full file path**, not a directory |
 | `cache_dir` | `file.path(tempdir(), 'llm_pubmed_cache')` | `annotate_seurat_with_LLM` |
@@ -109,7 +107,7 @@ differ, its tables and figures land in different trees.
 
 **Created for you** (`dir.create(recursive = TRUE)`, additive and safe): `<path>/gene_lists` and
 `<path>/figures` in every DE wrapper and core; `run_differential_accessibility*`;
-`run_cnmf_results` (`output_path`); `analyze_figr_results` (`output_dir`); `annotate_seurat_with_LLM`
+`analyze_figr_results` (`output_dir`); `annotate_seurat_with_LLM`
 (`cache_dir`).
 
 **Created destructively** — see §3.
@@ -143,16 +141,14 @@ the cluster, so two contrasts sharing those collide.
 |---|---|
 | `pathway_functional_analysis` | `<path>/Pathway_functional_analysis_UP_in_<group2>_<grouping_var><file_suffix>` and the `group1` twin |
 | `GO_functional_analysis` | `<path>/GO_functional_analysis_UP_in_<group2>_<grouping_var>` and the `group1` twin — **no `file_suffix` argument at all** |
-| `Metascape_functional_analysis` | `<path>/Functional_analysis_metascape_UP_in_<g2>_<gv><file_suffix>` and `..._DOWN_in<g1>_<gv><file_suffix>` (note the missing `_` after `DOWN_in`) |
 | `pathway_functional_analysis_cluster_identification` | `<path>/Cluster_identification_functional_analysis_Pathway_<object_annotations>` + `Cluster_<level>/` |
 | `GO_functional_analysis_cluster_identification` | `<path>/Cluster_identification_functional_analysis_GO_<object_annotations>` |
-| `Metascape_functional_analysis_cluster_identification` | `<path>/<object_annotations>_Cluster_identification_functional_analysis` + `Cluster_<level>/` |
 
 **Reached indirectly** whenever `run_pathway_enrichment` is non-`NULL`: `pseudobulk`,
 `DEG_FindMarkers_SCT_assay`, `DEG_FindMarkers_RNA_assay`, `bulk_analysis`,
 `run_differential_accessibility`, `top_genes_per_cluster`, `top_peaks_per_cluster`.
 
-**Mitigation.** Only `pathway_functional_analysis()` and `Metascape_functional_analysis()` accept
+**Mitigation.** Only `pathway_functional_analysis()` accepts
 `file_suffix`, and only `pseudobulk()` supplies one automatically (from `contrast_labels$file_tag`).
 For every other looped comparison, vary `cluster` or pass `file_suffix` yourself.
 
@@ -173,10 +169,10 @@ Hard-coded by name — these are not configurable unless a column argument is li
 | | `plot_clonal_repertoire` | **mandatory** — `group_name` is a value of it |
 | | `perform_seurat_clustering` | only when `selected_resolution` is non-`NULL` |
 | | `annotate_seurat_with_SingleR_Eduard` | only when `split_by_groups = TRUE` |
-| | `process_multimodal_seurat`, `run_cnmf_results` | hard-coded `group.by` / `Idents` |
+| | `process_multimodal_seurat` | hard-coded `group.by` / `Idents` |
 | `orig.ident` | `calculate_D50`, `overlap_circos_and_tables` | the `scRepertoire` split variable |
 | `seurat_clusters` | `annotate_seurat_with_SingleR_Eduard` | **hard-coded**, both `cluster_*` branches |
-| | `top_genes_per_cluster` | default `grouping_var`; **also hard-coded** in its Metascape branch |
+| | `top_genes_per_cluster` | default `grouping_var` |
 | | `annotate_seurat_with_LLM` | default `cluster_col`, validated with a clear error |
 | `seurat_clusters_atac` | `top_peaks_per_cluster`, `compare_motive_activity_pairwise`, `compare_DORC_scores_pairwise`, `analyze_figr_results` | defaults |
 | `CTaa` | `plot_clonal_repertoire`, `calculate_D50`, `overlap_circos_and_tables` | scRepertoire output |
@@ -206,7 +202,7 @@ nothing otherwise): `calculate_D50`'s `cell_grouping_var` and `replicate_var`;
 | fragment files readable | `CoveragePlot_custom`, `create_tracks_patchwork(2)`, `analyze_figr_results` |
 | `umap` reduction | `annotate_seurat_with_SingleR_Eduard` |
 | `umap.wnn` reduction | `compare_motive_activity_pairwise` (default), `analyze_figr_results` (hard-coded in its driver block) |
-| gene symbols in the casing of `species` | anything joining a gene-description table: `top_genes_per_cluster`, `run_cnmf_results` and the four `*_de` cores follow `species`; `top_peaks_per_cluster` and `run_differential_accessibility_FindMarkers` always use the mouse table |
+| gene symbols in the casing of `species` | anything joining a gene-description table: `top_genes_per_cluster` and the four `*_de` cores follow `species`; `top_peaks_per_cluster` and `run_differential_accessibility_FindMarkers` always use the mouse table |
 
 ---
 
@@ -226,7 +222,6 @@ point of use.
 | `pseudobulk(_de)` with `shrink_LFC = TRUE` | `apeglm` (no contrast) or `ashr` (with a contrast) |
 | `GO_overrepresentation_analysis(_multiple_lists)`, `GO_GSEA_analysis` | `clusterProfiler`, `enrichplot`, `org.Mm.eg.db` (mouse) or `org.Hs.eg.db` (human) |
 | `pathway_overrepresentation_analysis(_multiple_lists)`, `pathway_GSEA_analysis` | `clusterProfiler`, `enrichplot`, `msigdbr`, `org.Mm.eg.db` (mouse) or `org.Hs.eg.db` (human) |
-| `Metascape_overrepresentation_analysis` | `readxl` |
 | `collapse_pathway_redundancy` | `igraph` |
 | `plot_pathway_cluster_map` | `igraph`; **plus `plotly`** when `interactive = TRUE` |
 | `plot_pathway_overlap` | `ComplexHeatmap`, `circlize` |
@@ -247,11 +242,11 @@ point of use.
 **Needing nothing extra:** `perform_seurat_clustering`, `extract_cell_counts`,
 `top_genes_per_cluster`, `plot_pathways_heatmap(2)`, `plotfigRHeatmap_EA_gg`, `plot_chromvar_heatmap`,
 `plot_dorcs_heatmap`, `plot_pseudotime_heatmap`, `apply_integer_breaks`, `netVisual_bubble_pathways`,
-`run_cnmf_results`, and the whole DE path apart from the entries above.
+and the whole DE path apart from the entries above.
 
-The enrichment wrappers are reached through `run_pathway_enrichment` in the DE wrappers and
-`run_cnmf_results`. It defaults to `NULL`, so default pipelines never need the pathway packages:
-`'ClusterProfiler'` pulls in the clusterProfiler row above, and `'Metascape'` needs `readxl`.
+The enrichment wrappers are reached through `run_pathway_enrichment` in the DE wrappers and the
+marker functions. It defaults to `NULL`, so default pipelines never need the pathway packages;
+`'ClusterProfiler'` pulls in the clusterProfiler row above.
 
 ### Anomalies worth knowing
 
@@ -260,12 +255,6 @@ The enrichment wrappers are reached through `run_pathway_enrichment` in the DE w
   `process_multimodal_seurat` — so it must be installed even though nothing references it.
 - **`create_V_J_chord_diagram` requires `scRepertoire`** via `check_installed()` but never uses it.
   A false dependency; install it or the call refuses to start.
-- **`run_cnmf_results` shells out** to `conda run -n cNMF cnmf consensus …` when `do_cnmf = TRUE`,
-  requiring a conda environment literally named `cNMF`. The exit status is never checked.
-- **The Metascape family shells out** to `~/msbio_v3-2/bin/ms.sh`, writes into
-  `~/msbio_v3-2/data/…`, copies results back, then deletes that directory. It needs a local msbio
-  v3-2 install and is hard-coded to **human tax id 9606** in both `--source_tax_id` and
-  `--target_tax_id`, regardless of `species`.
 - **`:::` into other packages** — `Signac:::FindRegion`, `Signac:::reformat_annotations`
   (`AnnotationPlot_custom`) and `scRepertoire:::.expression2List` (`calculate_D50`,
   `overlap_circos_and_tables`). The most version-fragile lines in the package; an upgrade of either

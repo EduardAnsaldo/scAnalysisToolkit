@@ -29,8 +29,8 @@
 #' @param expression_threshold_for_gene_list Numeric; minimum average normalized counts
 #'   for filtering gene lists. Default 20
 #' @param minimum_cell_number Integer; minimum cells required per group. Default 10
-#' @param run_pathway_enrichment Character; method for pathway enrichment ('Metascape',
-#'   'ClusterProfiler', or NULL). Default NULL
+#' @param run_pathway_enrichment Character; `'ClusterProfiler'` to run pathway enrichment, or NULL
+#'   to skip it. Default NULL
 #' @param collapse_redundancy Logical; when pathway enrichment runs with 'ClusterProfiler',
 #'   additionally collapse the enriched terms into non-redundant gene-overlap clusters with
 #'   [collapse_pathway_redundancy()] and write the cluster bar plot, the term-overlap network
@@ -614,8 +614,8 @@ DEG_FindMarkers_SCT_assay <- function(scRNAseq, comparison, group1, group2, is_i
 #' @param expression_threshold_for_gene_list Numeric; minimum average normalized counts
 #'   for filtering gene lists. Default 20
 #' @param minimum_cell_number Integer; minimum replicates required (not used for bulk). Default 10
-#' @param run_pathway_enrichment Character; method for pathway enrichment ('Metascape',
-#'   'ClusterProfiler', or NULL). Default NULL
+#' @param run_pathway_enrichment Character; `'ClusterProfiler'` to run pathway enrichment, or NULL
+#'   to skip it. Default NULL
 #' @param collapse_redundancy Logical; when pathway enrichment runs with 'ClusterProfiler',
 #'   additionally collapse the enriched terms into non-redundant gene-overlap clusters with
 #'   [collapse_pathway_redundancy()] and write the cluster bar plot, the term-overlap network

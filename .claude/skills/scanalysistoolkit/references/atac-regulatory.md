@@ -74,7 +74,7 @@ top_peaks_per_cluster(seurat, n_genes_to_plot = 3, grouping_var = 'seurat_cluste
     closest_feature_fallback = FALSE, ...)
 ```
 
-Returns `ClusterProfiler_results`, `metascape_results`, `topn`, `da_results`. The `da_results` element
+Returns `ClusterProfiler_results`, `topn`, `da_results`. The `da_results` element
 is exactly what `find_enriched_motifs()` wants.
 
 Test is hard-coded `FindAllMarkers(test.use = 'LR', only.pos = TRUE, min.pct = 0.1, logfc.threshold = 0.25)`.

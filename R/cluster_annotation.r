@@ -161,7 +161,7 @@ annotate_seurat_with_SingleR_Eduard <- function(
 #' Identifies marker genes for each cluster using Seurat's FindAllMarkers and
 #' generates a dot plot visualization. Saves ranked gene lists (top 10, 50, 100)
 #' to TSV files and optionally performs pathway enrichment analysis using
-#' Metascape and/or ClusterProfiler.
+#' ClusterProfiler.
 #'
 #' @param seurat Seurat object with cluster assignments
 #' @param n_genes_to_plot Integer; number of top genes per cluster to include in
@@ -173,8 +173,8 @@ annotate_seurat_with_SingleR_Eduard <- function(
 #' @param tables_path Character; path to save output tables. Default 'results/tables/'
 #' @param figures_path Character; path to save figures. Default 'results/figures/'
 #' @param results_path Character; path for pathway enrichment results. Default 'results/'
-#' @param run_pathway_enrichment Character vector; enrichment methods to run
-#'   ('Metascape', 'ClusterProfiler', or NULL). Default NULL
+#' @param run_pathway_enrichment Character; `'ClusterProfiler'` to run enrichment, or NULL to
+#'   skip it. `'Metascape'` was removed in 0.14.0 and now errors. Default NULL
 #' @param n_genes_for_enrichment Integer; number of top marker genes per cluster to use
 #'   for pathway enrichment analysis. Default 100
 #' @param filter_ig Logical; whether to filter out immunoglobulin genes (Igh, Igl, Igk)
@@ -191,7 +191,6 @@ annotate_seurat_with_SingleR_Eduard <- function(
 #' @return List with elements:
 #'   \item{plot}{ggplot; dot plot of top marker genes}
 #'   \item{ClusterProfiler_results}{ClusterProfiler enrichment results or NULL}
-#'   \item{metascape_results}{Metascape enrichment results or NULL}
 #'   \item{topn}{Data frame; top n markers per cluster}
 #'   \item{top100}{Data frame; top 100 markers per cluster}
 #'
@@ -266,12 +265,6 @@ top_genes_per_cluster <- function (seurat, n_genes_to_plot = 3, grouping_var = '
         arrange(.data$p_val_adj, desc(.data$avg_log2FC), .by_group = TRUE) |>
         slice_head(n = n_genes_to_plot) -> topn
 
-    # Top markers for enrichment (controlled by n_genes_for_enrichment parameter)
-    seurat.markers |>
-        group_by(.data$cluster) |>
-        arrange(.data$p_val_adj, desc(.data$avg_log2FC), .by_group = TRUE) |>
-        slice_head(n = n_genes_for_enrichment) -> top_for_enrichment
-
     # Save the top markers to files
     write.table(top100,file=here::here(tables_path, paste0('top100', '_',object_annotations, ".tsv")), sep="\t",row.names = FALSE)
     # write.table(top25,file=here::here(path,'top25',object_annotations, ".tsv"), sep="\t",row.names = FALSE)
@@ -323,19 +316,16 @@ top_genes_per_cluster <- function (seurat, n_genes_to_plot = 3, grouping_var = '
                 legend.title = element_text(size = 18))
     }
 
-    metascape_results <- NULL
     ClusterProfiler_results <- NULL
         # Run pathway enrichment analysis
     if (!is.null(run_pathway_enrichment)) {
-        if ('Metascape' %in% run_pathway_enrichment) {
-            metascape_results <- Metascape_functional_analysis_cluster_identification(seurat, top_for_enrichment, identities = 'seurat_clusters', path=results_path, object_annotations = object_annotations)
-        }
+        check_enrichment_method(run_pathway_enrichment)
         if ('ClusterProfiler' %in% run_pathway_enrichment) {
             ClusterProfiler_results <- pathway_functional_analysis_cluster_identification(seurat, seurat.markers, path=results_path, object_annotations = object_annotations, top_gene_number = n_genes_for_enrichment, species = species, ...)
         }
 
     }
 
-    return(list(plot = plot1, ClusterProfiler_results = ClusterProfiler_results, metascape_results = metascape_results, topn = topn, top100 = top100, seurat.markers = seurat.markers) )
+    return(list(plot = plot1, ClusterProfiler_results = ClusterProfiler_results, topn = topn, top100 = top100, seurat.markers = seurat.markers) )
 
 }

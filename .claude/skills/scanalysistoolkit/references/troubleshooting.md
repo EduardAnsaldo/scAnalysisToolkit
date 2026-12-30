@@ -57,9 +57,9 @@ There is no `match.arg()`.
 → `group` is required but sits *after* `ontology`, so a positional third argument binds to `ontology`.
 → Name it: `GO_GSEA_analysis(results, local_path, group = 'KO')`.
 
-**`run_pathway_enrichment = TRUE` errors in `match.arg`.**
-→ It is a string, not a logical.
-→ Use `NULL`, `'ClusterProfiler'`, `'Metascape'`, or `c('ClusterProfiler','Metascape')`.
+**`run_pathway_enrichment = TRUE` (or `'Metascape'`) errors.**
+→ It is a string, not a logical, and `'ClusterProfiler'` is the only backend since 0.14.0.
+→ Use `NULL` or `'ClusterProfiler'`.
 
 ---
 
@@ -111,11 +111,6 @@ and the loops silently produce nothing.
 then fails because the levels are not numeric.
 → Only usable when the `grouping_var` values are numbers. Otherwise build the heatmap directly.
 
-**Metascape returns nothing useful for mouse data.**
-→ The msbio command is hard-coded to `--source_tax_id 9606 --target_tax_id 9606` (human), while the
-rest of the package defaults to mouse.
-→ Use the `pathway_*` (MSigDB) or `GO_*` families for mouse.
-
 ---
 
 ## Return-shape surprises
@@ -157,7 +152,7 @@ over-representation bar plots.
 
 **A figure argument seems to be ignored.**
 → `top_genes_per_cluster()` accepts `figures_path` and never uses it — its dot plot is returned, not
-saved. `run_cnmf_results()` prints its gene-loading heatmap but never saves it.
+saved.
 → `ggsave()` the returned plot yourself.
 
 **`cannot open file` / `No such file or directory` when writing a figure or table.**
@@ -177,8 +172,8 @@ saved. `run_cnmf_results()` prints its gene-loading heatmap but never saves it.
 **A previous contrast's enrichment directory has disappeared.**
 → `create_analysis_directory()` calls `unlink()` first, and enrichment directory names are built from
 one group name plus the cluster.
-→ Vary `cluster`, or pass `file_suffix` (only `pathway_functional_analysis()` and
-`Metascape_functional_analysis()` accept it; `pseudobulk()` supplies one automatically).
+→ Vary `cluster`, or pass `file_suffix` (only `pathway_functional_analysis()` accepts
+it; `pseudobulk()` supplies one automatically).
 
 ---
 

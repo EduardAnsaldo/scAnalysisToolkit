@@ -45,7 +45,7 @@ de$enrichment$redundancy_plots_up$topics$lipid$genes
 ```
 
 A topic that matched nothing in a direction is simply absent from `$topics` (with a warning), and no
-file is written for it. `collapse_redundancy` and `topics` do nothing under `'Metascape'`.
+file is written for it.
 
 ---
 

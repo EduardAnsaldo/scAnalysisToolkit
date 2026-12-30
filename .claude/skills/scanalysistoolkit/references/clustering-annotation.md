@@ -177,8 +177,8 @@ top_genes_per_cluster(seurat, n_genes_to_plot = 3, grouping_var = 'seurat_cluste
 
 ⚠️ **`grouping_var` here is a quoted string** — the opposite convention from `extract_cell_counts()`.
 
-**Returns a 6-element list:** `plot` (the dotplot), `ClusterProfiler_results`, `metascape_results`,
-`topn`, `top100`, `seurat.markers`.
+**Returns a 5-element list:** `plot` (the dotplot), `ClusterProfiler_results`, `topn`, `top100`,
+`seurat.markers`.
 
 **Writes** to `tables_path` only, via `here::here()`: `top100_<object_annotations>.tsv`,
 `top10_<object_annotations>.tsv`, `top100_gene_names_per_cluster_<object_annotations>.tsv`.
@@ -192,9 +192,8 @@ variable on an SCT object with several models. Joins the internal gene-descripti
 `species` (mouse or human Ensembl).
 
 **Gotchas.**
-- `run_pathway_enrichment` here is a character vector matched with `%in%` (e.g.
-  `c('Metascape','ClusterProfiler')`), not the `method`-style dispatcher argument used elsewhere.
-- Its Metascape branch **hard-codes `identities = 'seurat_clusters'`**, ignoring your `grouping_var`.
+- `run_pathway_enrichment` takes `NULL` or `'ClusterProfiler'`; `'Metascape'` (removed in 0.14.0)
+  stops with an error.
 - `flip_axes = FALSE` mutates the metadata column with `fct_rev()`, so that column must be a factor.
 - `results_path` is what reaches the enrichment functions, and therefore the destructive
   `create_analysis_directory()`.

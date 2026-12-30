@@ -17,8 +17,8 @@
 #' @param tables_path Character; path to save output tables. Default 'results/tables/'
 #' @param figures_path Character; path to save figures. Default 'results/figures/'
 #' @param results_path Character; path for pathway enrichment results. Default 'results/'
-#' @param run_pathway_enrichment Character vector; enrichment methods to run
-#'   ('Metascape', 'ClusterProfiler', or NULL). Default NULL
+#' @param run_pathway_enrichment Character; `'ClusterProfiler'` to run enrichment, or NULL to
+#'   skip it. `'Metascape'` was removed in 0.14.0 and now errors. Default NULL
 #' @param peak_to_gene Data frame; optional peak-to-gene mapping from correlation
 #'   analysis (e.g., LinkPeaks). Must contain columns 'PeakRanges' (genomic coordinates)
 #'   and 'Gene' (gene symbol). If multiple genes map to the same peak, the one with
@@ -33,7 +33,6 @@
 #'
 #' @return List with elements:
 #'   \item{ClusterProfiler_results}{ClusterProfiler enrichment results or NULL}
-#'   \item{metascape_results}{Metascape enrichment results or NULL}
 #'   \item{topn}{Data frame; top n peaks per cluster}
 #'   \item{da_results}{Data frame; all differential accessibility results}
 #'
@@ -148,17 +147,13 @@ top_peaks_per_cluster <- function (seurat, n_genes_to_plot = 3, grouping_var = '
                 sep = "\t", row.names = TRUE)
 
 
-    metascape_results <- NULL
     ClusterProfiler_results <- NULL
         # Run pathway enrichment analysis
     if (!is.null(run_pathway_enrichment)) {
+        check_enrichment_method(run_pathway_enrichment)
         # Filter out peaks without correlated genes for enrichment
-        top100_for_enrichment <- top100 |> ungroup() |> filter(.data$has_correlated_gene)
         da_peaks_for_enrichment <- da_peaks |> ungroup() |> filter(.data$has_correlated_gene)
 
-        if ('Metascape' %in% run_pathway_enrichment) {
-            metascape_results <- Metascape_functional_analysis_cluster_identification(seurat, top100_for_enrichment, identities = grouping_var, path=results_path, object_annotations = object_annotations)
-        }
         if ('ClusterProfiler' %in% run_pathway_enrichment) {
             ClusterProfiler_results <- pathway_functional_analysis_cluster_identification(seurat, da_peaks_for_enrichment, path=results_path, object_annotations = object_annotations, identities = grouping_var, top_gene_number = Inf, ...)
         }
@@ -169,7 +164,7 @@ top_peaks_per_cluster <- function (seurat, n_genes_to_plot = 3, grouping_var = '
     da_peaks <- da_peaks |> select(-any_of("has_correlated_gene"))
     topn <- topn |> select(-any_of("has_correlated_gene"))
 
-    return(list(ClusterProfiler_results = ClusterProfiler_results, metascape_results = metascape_results, topn = topn, da_results =  da_peaks ) )
+    return(list(ClusterProfiler_results = ClusterProfiler_results, topn = topn, da_results =  da_peaks ) )
 
     }
 

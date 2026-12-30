@@ -201,7 +201,7 @@ pathway_overrepresentation_analysis <- function (significant_genes, all_genes, l
                scale_x_continuous(expand = expansion(0)) +
                theme(axis.text.y = element_text(size = 8), title = element_text(size = 16), plot.title.position = 'plot', legend.position = 'none', axis.text.x = element_text(size = 8))
      #    print(plot2)
-     ggsave(plot = p1, filename = paste0(filename, '_Pathway_enrichment_analysis_metascape', '.pdf'), width = 6, height = 6, path = local_path)
+     ggsave(plot = p1, filename = paste0(filename, '_Pathway_enrichment_analysis', '.pdf'), width = 6, height = 6, path = local_path)
      } else {
           p1 <- create_no_data_plot()
      }
@@ -419,8 +419,8 @@ cluster <- grouping_var
 #' @param top_gene_number Integer; number of top marker genes per cluster to use
 #'   for enrichment analysis. Default 50
 #' @param per_cluster Logical; if TRUE, runs pathway_overrepresentation_analysis
-#'   independently for each cluster and combines individual plots (similar to
-#'   Metascape_functional_analysis_cluster_identification). If FALSE (default),
+#'   independently for each cluster and combines the individual plots into one figure.
+#'   If FALSE (default),
 #'   runs all clusters simultaneously via compareCluster. Default FALSE
 #' @param ... Additional arguments passed to pathway_overrepresentation_analysis_multiple_lists
 #'   or pathway_overrepresentation_analysis (e.g., minGSSize, maxGSSize, nterms_to_plot)

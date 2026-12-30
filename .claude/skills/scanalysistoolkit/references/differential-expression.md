@@ -74,7 +74,8 @@ arguments"*.
 
 ### Enrichment
 
-`run_pathway_enrichment` is a **string**: `NULL`, `'ClusterProfiler'`, `'Metascape'`, or both.
+`run_pathway_enrichment` is a **string**: `NULL` or `'ClusterProfiler'` (`'Metascape'` was removed in
+0.14.0 and errors).
 `'ClusterProfiler'` routes to the **MSigDB** family, not the `GO_*` family.
 
 `collapse_redundancy = TRUE` (≥ 0.11.0) additionally collapses enriched terms into gene-overlap
@@ -96,7 +97,7 @@ de$enrichment$redundancy_plots_up$topics$lipid$genes
 ```
 
 `$enrichment` is `NULL` when enrichment did not run; the four `redundancy*` elements are `NULL`
-unless `collapse_redundancy = TRUE`. `collapse_redundancy` and `topics` do nothing under `'Metascape'`.
+unless `collapse_redundancy = TRUE`.
 `minGSSize` passes through `...` and reaches `pathway_overrepresentation_analysis()`, whose default is
 **4** (the GSEA and multiple-lists entry points use 5).
 

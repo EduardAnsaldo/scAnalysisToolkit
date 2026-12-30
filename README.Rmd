@@ -25,10 +25,9 @@ scAnalysisToolkit provides a comprehensive suite of helper functions for single-
 - **Clustering and Annotation**: Seurat-based clustering workflows and cell type annotation with SingleR
 - **Differential Expression**: Pseudobulk, Wilcoxon, and bulk RNA-seq differential expression analysis
 - **Differential Accessibility**: ATAC-seq peak accessibility analysis
-- **Pathway Enrichment**: MSigDB, GO term and Metascape enrichment analysis, with optional collapse of redundant terms into gene-overlap clusters
+- **Pathway Enrichment**: MSigDB and GO term enrichment analysis, with optional collapse of redundant terms into gene-overlap clusters
 - **Repertoire Analysis**: T-cell receptor repertoire analysis and visualization
 - **Cell Communication**: Cell-cell communication analysis with CellChat
-- **Gene Programs**: cNMF gene expression program analysis
 - **Motif Analysis**: Motif enrichment in accessible chromatin regions
 - **Visualizations**: Volcano plots, scatterplots, heatmaps, and circos diagrams
 
@@ -59,8 +58,8 @@ plotting. Some feature groups have optional packages that are not installed by d
 function names what it is missing when called, or you can install a whole group up front:
 
 ``` r
-# Pathway enrichment (the ClusterProfiler GO and MSigDB functions; Metascape needs readxl)
-pak::pak(c("clusterProfiler", "enrichplot", "msigdbr", "org.Mm.eg.db", "readxl"))
+# Pathway enrichment (the ClusterProfiler GO and MSigDB functions)
+pak::pak(c("clusterProfiler", "enrichplot", "msigdbr", "org.Mm.eg.db"))
 # ...and "org.Hs.eg.db" for human data
 
 # TCR repertoire (D50, clonotype circos and V-J chord diagrams)

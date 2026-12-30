@@ -10,33 +10,32 @@ covers the conventions that are not obvious from reading the code.
 
 ## Layout
 
-One file per domain under `R/`, 77 exported functions and one S3 method:
+One file per domain under `R/`, 73 exported functions and one S3 method:
 
 | area | files |
 |---|---|
 | Differential expression | `de_core.r` (stats), `de_wrappers.r` (pipelines), `de_visualization.r` (volcano/scatter/DEG-count plots) |
-| Pathway enrichment | `pathway_dispatchers.r` (method dispatch), `ClusterProfiler_MSigDB_functions.r`, `ClusterProfiler_GO_functions.r`, `metascape_functions.r`, `pathway_redundancy.r` (collapses enriched terms into gene-overlap clusters) |
+| Pathway enrichment | `pathway_dispatchers.r` (method dispatch), `ClusterProfiler_MSigDB_functions.r`, `ClusterProfiler_GO_functions.r`, `pathway_redundancy.r` (collapses enriched terms into gene-overlap clusters) |
 | Clustering & annotation | `seurat_clustering.r`, `cluster_annotation.r`, `llm_annotation.r` |
 | ATAC / regulatory | `differential_accessibility.r`, `motif_enrichment.r`, `GRN_analysis_FigR.r` |
-| Other analyses | `cellchat_analysis.r`, `cnmf_analysis.r`, `repertoire_analysis.r`, `pseudotime.R` |
+| Other analyses | `cellchat_analysis.r`, `repertoire_analysis.r`, `pseudotime.R` |
 | Plotting | `visualization.r`, `heatmaps.r`, `circlize_functions.r` |
 | Internal helpers | `shared_utilities.r` |
 
 ## Conventions
 
 **`NAMESPACE` and `man/` are generated — never hand-edit either.** Run `devtools::document()` after
-touching roxygen comments. Internal helpers are marked `@noRd` and get no `.Rd` file — but two
-exceptions predate that rule and still have `.Rd` pages without `@export`, so they appear in the
+touching roxygen comments. Internal helpers are marked `@noRd` and get no `.Rd` file — but one
+exception predates that rule and still has an `.Rd` page without `@export`, so it appears in the
 docs while being unreachable as `scAnalysisToolkit::name()`:
 
 - `run_figr_analysis()` — also broken. `GRN_analysis_FigR.r:300` reads `gr` before it is assigned,
   and the Seurat-v3 slot writes below it fail on a v5 `Assay5` object. Left unexported deliberately.
-- `run_standard_enrichment()` — dead code, see check NOTE 2 below.
 
-If you add a helper, `@noRd` it or `@export` it; do not leave a third one in this state.
+If you add a helper, `@noRd` it or `@export` it; do not leave a second one in this state.
 
 **There is an agent skill at `.claude/skills/scanalysistoolkit/`**, symlinked into
-`~/.claude/skills/`. It documents the calling contract for all 77 exports and is the single source of
+`~/.claude/skills/`. It documents the calling contract for all 73 exports and is the single source of
 truth for the package's API — the `scrnaseq-seurat-analysis` skill defers to it. Keep it current when
 exported signatures change; see the release checklist.
 
@@ -57,13 +56,10 @@ A `.data$` in a tidy-select context errors at runtime, so the two are not interc
 loads without them. The one deliberate exception is `SummarizedExperiment`, which sits in `Imports`
 and is used unguarded: it comes in via DESeq2's own `Depends`, so it is always installed.
 
-**`devtools::check()` baseline is 0 errors / 0 warnings / 2 NOTES.** Both notes are known and
-accepted, so two notes means passing — don't chase them:
-
-1. `:::` calls into Signac and scRepertoire (no public equivalent), plus `leidenbase` declared in
-   `Imports` but only needed as a runtime backend for `FindClusters(algorithm = 4)`.
-2. `run_standard_enrichment()` in `shared_utilities.r` calls `pathways_of_interest_analysis()`, which
-   does not exist anywhere in the package. That helper is dead code — nothing calls it.
+**`devtools::check()` baseline is 0 errors / 0 warnings / 1 NOTE.** It is known and accepted, so one
+note means passing — don't chase it: `:::` calls into Signac and scRepertoire (no public
+equivalent), plus `leidenbase` declared in `Imports` but only needed as a runtime backend for
+`FindClusters(algorithm = 4)`.
 
 **There is no `tests/` directory.** Verify changes with a scratch script plus `devtools::check()`. For
 anything touching output filenames or plot labels, check the generated files, not just the return

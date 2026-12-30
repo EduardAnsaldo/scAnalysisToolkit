@@ -35,8 +35,8 @@ Default 'seurat_clusters_atac'}
 
 \item{results_path}{Character; path for pathway enrichment results. Default 'results/'}
 
-\item{run_pathway_enrichment}{Character vector; enrichment methods to run
-('Metascape', 'ClusterProfiler', or NULL). Default NULL}
+\item{run_pathway_enrichment}{Character; \code{'ClusterProfiler'} to run enrichment, or NULL to
+skip it. \code{'Metascape'} was removed in 0.14.0 and now errors. Default NULL}
 
 \item{peak_to_gene}{Data frame; optional peak-to-gene mapping from correlation
 analysis (e.g., LinkPeaks). Must contain columns 'PeakRanges' (genomic coordinates)
@@ -55,7 +55,6 @@ Default FALSE (unmapped peaks retain the peak coordinate as their name)}
 \value{
 List with elements:
 \item{ClusterProfiler_results}{ClusterProfiler enrichment results or NULL}
-\item{metascape_results}{Metascape enrichment results or NULL}
 \item{topn}{Data frame; top n peaks per cluster}
 \item{da_results}{Data frame; all differential accessibility results}
 }

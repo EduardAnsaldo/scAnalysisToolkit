@@ -1,8 +1,17 @@
 # scAnalysisToolkit (development version)
 
+* cNMF and Metascape support are removed: `run_cnmf_results()`, `Metascape_overrepresentation_analysis()`,
+  `Metascape_functional_analysis()` and `Metascape_functional_analysis_cluster_identification()` are
+  gone. Passing `'Metascape'` to `run_pathway_enrichment` or a dispatcher's `method` now stops with an
+  error; use `'ClusterProfiler'`. `top_genes_per_cluster()` and `top_peaks_per_cluster()` no longer
+  return a `metascape_results` element, and `readxl` is no longer a suggested package.
+
+* The MSigDB enrichment dotplot is now saved as `<filename>_Pathway_enrichment_analysis.pdf`
+  (previously `..._Pathway_enrichment_analysis_metascape.pdf`).
+
 * Human data support for the scRNA-seq functions. Set `options(scAnalysisToolkit.species = "human")`
   once, or pass the new `species` argument to a call. This covers DE, GO/MSigDB enrichment, marker
-  tables, clustering, SingleR, cNMF and CellChat. Human GO/MSigDB needs `org.Hs.eg.db`. The default
+  tables, clustering, SingleR and CellChat. Human GO/MSigDB needs `org.Hs.eg.db`. The default
   is still mouse, and scATAC functions remain mouse-only.
 
 * `annotate_seurat_with_SingleR_Eduard()` accepts `database = "HumanPrimaryCellAtlas"` or

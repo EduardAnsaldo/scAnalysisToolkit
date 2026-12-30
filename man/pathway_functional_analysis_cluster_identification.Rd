@@ -29,8 +29,8 @@ Default ''}
 for enrichment analysis. Default 50}
 
 \item{per_cluster}{Logical; if TRUE, runs pathway_overrepresentation_analysis
-independently for each cluster and combines individual plots (similar to
-Metascape_functional_analysis_cluster_identification). If FALSE (default),
+independently for each cluster and combines the individual plots into one figure.
+If FALSE (default),
 runs all clusters simultaneously via compareCluster. Default FALSE}
 
 \item{...}{Additional arguments passed to pathway_overrepresentation_analysis_multiple_lists
